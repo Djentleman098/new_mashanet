@@ -1,0 +1,238 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { api } from '../../api/axiosClient';
+import { fuzzyMatch } from '../../utils/textSearch.js';
+import { PageHeroHeader } from './PageHeroHeader';
+import { LookupFilterBar } from './LookupFilterBar';
+import { SlimDocumentRow } from './SlimDocumentRow';
+
+export const LibraryScreen = ({
+  screenId,
+  title,
+  subtitle,
+  searchPlaceholder,
+  searchHint,
+  heroVisual,
+  wrapperClass = 'pk',
+  itemNoun = 'מסמכים',
+  emptyText = 'לא נמצא מסמך מתאים לסינונים המבוקשים',
+  resetButtonText = 'הצגת כל המסמכים',
+  loadingText = 'טוען נתונים מהשרת...',
+  domainFallback = 'ספריית תוכן',
+  showFolderGrid = true,
+}) => {
+  const [items, setItems] = useState([]);
+  const [lookups, setLookups] = useState({ domains: [], document_types: [], subjects: [] });
+  const [loading, setLoading] = useState(true);
+
+  const [selectedDomain, setSelectedDomain] = useState('all');
+  const [selectedSubjects, setSelectedSubjects] = useState([]);
+  const [selectedDocType, setSelectedDocType] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const fetchLibraryData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.loader.loadScreen(screenId);
+      setItems(res.data?.items || []);
+      setLookups(res.lookups || {});
+    } finally {
+      setLoading(false);
+    }
+  }, [screenId]);
+
+  useEffect(() => {
+    fetchLibraryData();
+  }, [fetchLibraryData]);
+
+  const handleResetFilters = () => {
+    setSelectedDomain('all');
+    setSelectedSubjects([]);
+    setSelectedDocType('all');
+    setSearchTerm('');
+  };
+
+  const filteredItems = items.filter((item) => {
+    if (selectedDomain !== 'all') {
+      const hasDomain = item.domain_uuids?.includes(selectedDomain);
+      if (!hasDomain) return false;
+    }
+
+    if (selectedSubjects.length > 0) {
+      const hasAnySubject = selectedSubjects.some((subjId) => item.subject_uuids?.includes(subjId));
+      if (!hasAnySubject) return false;
+    }
+
+    if (selectedDocType !== 'all') {
+      if (item.document_type_uuid !== selectedDocType && item.document_type_title !== selectedDocType) {
+        return false;
+      }
+    }
+
+    if (searchTerm.trim()) {
+      const subjectsStr = item.subjects?.map((s) => s.title).join(' ') || '';
+      const domainsStr = item.domains?.map((d) => d.title).join(' ') || '';
+      const match = fuzzyMatch(
+        searchTerm,
+        item.title,
+        item.description,
+        item.technical_title,
+        item.document_type_title,
+        subjectsStr,
+        domainsStr
+      );
+      if (!match) return false;
+    }
+
+    return true;
+  });
+
+  const hasActiveFilters =
+    selectedDomain !== 'all' ||
+    selectedSubjects.length > 0 ||
+    selectedDocType !== 'all' ||
+    Boolean(searchTerm.trim());
+
+  return (
+    <div className={`${wrapperClass} w-full`} dir="rtl">
+      {/* 1. Compact Hero Header (No breadcrumbs, shared search bar) */}
+      <PageHeroHeader
+        title={title}
+        subtitle={subtitle}
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder={searchPlaceholder}
+        searchHint={searchHint}
+        visual={heroVisual}
+      />
+
+      {/* 2. תיקיות התחומים */}
+      {showFolderGrid && lookups.domains?.length > 0 && (
+        <section className="pk-folders" id="domains">
+          <div className="pk-wrap">
+            <div className="pk-shead">
+              <span className="pk-eb">תיקיות התחומים</span>
+              <h2 className="pk-h2">בחרו תחום מקצועי</h2>
+            </div>
+
+            <div className="pk-fgrid">
+              {lookups.domains.map((dom) => {
+                const dKey = dom.uuid;
+                const count = items.filter((d) => d.domain_uuids?.includes(dKey)).length;
+                const isSelected = selectedDomain === dKey;
+                return (
+                  <div
+                    key={dKey}
+                    onClick={() => {
+                      setSelectedDomain(isSelected ? 'all' : dKey);
+                      document.getElementById('library')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className={`pk-f cursor-pointer ${isSelected ? 'border-[#c9a24a] bg-[#fbfaf6]' : ''}`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-extrabold text-base text-[#0f1c3c]">{dom.title}</span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#c9a24a]/20 text-[#8c6b1f] tabular-nums">
+                        {count} {itemNoun}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 line-clamp-2">
+                      {dom.description || 'כלל התכנים והחומרים המקצועיים בתחום'}
+                    </p>
+                    <span className="text-xs text-[#c9a24a] font-bold mt-3 block">
+                      {isSelected ? '✓ תחום נבחר' : 'כניסה לתיקייה ←'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 3. ספריית התוכן וסננים */}
+      <section className="pk-lib" id="library">
+        <div className="pk-wrap">
+          {/* סרגל תחומים מהיר */}
+          <div className="pk-bar">
+            <div className="pk-scr">
+              <div className="pk-cats" role="tablist">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDomain('all')}
+                  className={`pk-cat cursor-pointer ${selectedDomain === 'all' ? 'is-active is-on' : ''}`}
+                >
+                  כלל התחומים ({items.length})
+                </button>
+                {lookups.domains?.map((dom) => {
+                  const dKey = dom.uuid;
+                  const isSelected = selectedDomain === dKey;
+                  const count = items.filter((d) => d.domain_uuids?.includes(dKey)).length;
+                  return (
+                    <button
+                      key={dKey}
+                      type="button"
+                      onClick={() => setSelectedDomain(dKey)}
+                      className={`pk-cat cursor-pointer ${isSelected ? 'is-active is-on' : ''}`}
+                    >
+                      {dom.title} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* סנני סוג מסמך ותת־נושא בבחירה מרובה ללא שמות טבלאות באנגלית */}
+          <div className="mt-4">
+            <LookupFilterBar
+              lookups={lookups}
+              showDomainSelect={false}
+              showSearch={false}
+              selectedSubjects={selectedSubjects}
+              onChangeSubjects={setSelectedSubjects}
+              selectedDocType={selectedDocType}
+              onSelectDocType={setSelectedDocType}
+              totalCount={filteredItems.length}
+              itemNoun={itemNoun}
+              onReset={hasActiveFilters ? handleResetFilters : undefined}
+            />
+          </div>
+
+          {/* רשימת השורות הצרות */}
+          {loading ? (
+            <div className="py-16 text-center text-xs text-slate-400">
+              {loadingText}
+            </div>
+          ) : filteredItems.length > 0 ? (
+            <div className="space-y-2.5 mt-4">
+              {filteredItems.map((item) => (
+                <SlimDocumentRow
+                  key={item.uuid}
+                  item={item}
+                  title={item.title}
+                  description={item.description}
+                  typeLabel={item.document_type_title}
+                  domains={item.domains}
+                  subjects={item.subjects}
+                  date={item.document_date}
+                  domainFallback={item.domains?.[0]?.title || domainFallback}
+                  mode="document"
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="pk-empty text-center py-12">
+              <b>{emptyText}</b>
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="pk-reset cursor-pointer block mx-auto mt-3"
+              >
+                {resetButtonText}
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+};

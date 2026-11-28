@@ -1,0 +1,556 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  Shield,
+  Link2,
+  Database,
+  FolderTree,
+  Bell,
+  MessageSquareQuote,
+  FileText,
+  AlertTriangle,
+  Cpu,
+  ClipboardCheck,
+  BarChart3,
+  Layers,
+  Tag,
+  Bookmark,
+  Building2,
+} from 'lucide-react';
+import { GenericTableManager } from '../components/common/GenericTableManager';
+import { api } from '../api/axiosClient';
+
+const SECTION_OPTIONS = [
+  { value: 'commander', label: 'דבר המפקד' },
+  { value: 'moreshet', label: 'מורשת' },
+  { value: 'torah', label: 'תורה' },
+  { value: 'hadracha', label: 'הדרכה' },
+  { value: 'maarachot', label: 'מערכות' },
+  { value: 'tachkirim', label: 'תחקירים ולמידה' },
+  { value: 'tacharut', label: 'ליגת המשא״ן' },
+  { value: 'contact', label: 'צור קשר' },
+];
+
+export const AdminPage = () => {
+  const [activeTab, setActiveTab] = useState('management'); // 'management' | 'lookups'
+  const [selectedManagementEntity, setSelectedManagementEntity] = useState('auth');
+  const [selectedLookupEntity, setSelectedLookupEntity] = useState('categories');
+
+  const [lookups, setLookups] = useState({
+    roles: [],
+    categories: [],
+    subjects: [],
+    domains: [],
+    documentTypes: [],
+    referenceTypes: [],
+    unitNames: [],
+    documents: [],
+  });
+
+  const [counts, setCounts] = useState({});
+
+  const loadAllLookupsAndCounts = useCallback(async () => {
+    try {
+      const [
+        roles,
+        categories,
+        subjects,
+        domains,
+        documentTypes,
+        referenceTypes,
+        units,
+        documents,
+        auth,
+        links,
+        updates,
+        commanderMessage,
+        references,
+        systemVersions,
+        assessments,
+        leagueScores,
+      ] = await Promise.all([
+        api.crud.list('role'),
+        api.crud.list('categories'),
+        api.crud.list('subjects'),
+        api.crud.list('domains'),
+        api.crud.list('document_types'),
+        api.crud.list('reference_types'),
+        api.crud.list('units'),
+        api.crud.list('documents'),
+        api.crud.list('auth'),
+        api.crud.list('links'),
+        api.crud.list('updates'),
+        api.crud.list('commander_message'),
+        api.crud.list('references'),
+        api.crud.list('system_versions'),
+        api.crud.list('assessments'),
+        api.crud.list('league_scores'),
+      ]);
+
+      setLookups({
+        roles: roles.map((r) => ({ value: r.uuid, label: r.role })),
+        categories: categories.map((c) => ({ value: c.uuid, label: c.title })),
+        subjects: subjects.map((s) => ({ value: s.uuid, label: s.title })),
+        domains: domains.map((d) => ({ value: d.uuid, label: d.title })),
+        documentTypes: documentTypes.map((dt) => ({ value: dt.uuid, label: dt.title })),
+        referenceTypes: referenceTypes.map((rt) => ({ value: rt.uuid, label: rt.title })),
+        unitNames: units.map((u) => ({ value: u.uuid, label: u.unit })),
+        documents: documents.map((d) => ({ value: d.uuid, label: d.title })),
+      });
+
+      setCounts({
+        auth: auth.length,
+        links: links.length,
+        updates: updates.length,
+        commander_message: commanderMessage.length,
+        documents: documents.length,
+        references: references.length,
+        system_versions: systemVersions.length,
+        assessments: assessments.length,
+        league_scores: leagueScores.length,
+        categories: categories.length,
+        subjects: subjects.length,
+        domains: domains.length,
+        document_types: documentTypes.length,
+        reference_types: referenceTypes.length,
+        units: units.length,
+      });
+    } catch (e) {
+      console.error('Failed loading admin lookups', e);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAllLookupsAndCounts();
+  }, [loadAllLookupsAndCounts]);
+
+  const managementConfigs = useMemo(
+    () => [
+      {
+        entity: 'auth',
+        label: 'הרשאות',
+        title: 'ניהול הרשאות משתמשים',
+        subtitle: 'שיוך משתמשים לתפקידי המערכת',
+        icon: <Shield className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'username', label: 'שם משתמש', required: true },
+          {
+            key: 'role_uuid',
+            label: 'תפקיד משויך',
+            type: 'select',
+            options: lookups.roles,
+            required: true,
+          },
+        ],
+      },
+      {
+        entity: 'links',
+        label: 'לינקים למערכות',
+        title: 'ניהול לינקים לפלטפורמות ומערכות',
+        subtitle: 'ניהול הקישורים המהירים המוצגים במסך הראשי ובסנני המערכות',
+        icon: <Link2 className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'title', label: 'שם המערכת', required: true },
+          {
+            key: 'file_path',
+            label: 'תמונת מערכת',
+            type: 'image',
+            accept: 'image/*',
+          },
+          {
+            key: 'order',
+            label: 'מיקום',
+            type: 'number',
+            min: 1,
+            step: '1',
+            defaultValue: 1,
+            required: true,
+          },
+          { key: 'link', label: 'כתובת קישור (URL)', type: 'url', required: true },
+          { key: 'description', label: 'תיאור קצר', hideInTable: true },
+          { key: 'active', label: 'סטטוס', type: 'boolean', defaultValue: true },
+        ],
+      },
+      {
+        entity: 'updates',
+        label: 'עדכונים והתראות',
+        title: 'ניהול עדכונים והתראות',
+        subtitle: 'פרסום עדכונים שיוצגו בלוח ההתראות לפי ההקשר וטווח הזמן',
+        icon: <Bell className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'title', label: 'כותרת העדכון', required: true },
+          {
+            key: 'section_key',
+            label: 'נושא',
+            type: 'select',
+            options: SECTION_OPTIONS,
+            required: true,
+          },
+          {
+            key: 'category_uuid',
+            label: 'קטגוריה',
+            type: 'select',
+            options: lookups.categories,
+          },
+          {
+            key: 'subject_uuid',
+            label: 'תחום',
+            type: 'select',
+            options: lookups.subjects,
+            hideInTable: true,
+          },
+          {
+            key: 'active_from',
+            label: 'תאריך ושעת התחלה',
+            type: 'datetime',
+            durationEndKey: 'active_until',
+          },
+          {
+            key: 'active_until',
+            label: 'תאריך ושעת סיום',
+            type: 'datetime',
+          },
+          {
+            key: 'description',
+            label: 'תוכן העדכון',
+            type: 'textarea',
+            required: true,
+            hideInTable: true,
+          },
+        ],
+      },
+      {
+        entity: 'commander_message',
+        label: 'דבר המפקד',
+        title: 'ניהול דבר המפקד',
+        subtitle: 'עריכת איגרות ומסרי קמש״ר ורח״ט הנפגעים (נגזר אוטומטית לדף הבית ולעמוד האיגרות)',
+        icon: <MessageSquareQuote className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'title', label: 'כותרת האיגרת', required: true },
+          { key: 'badge', label: 'תגית / סיווג' },
+          { key: 'author', label: 'שם החותם / מפקד', required: true },
+          { key: 'letter_date', label: 'תאריך פרסום', type: 'date', required: true },
+          { key: 'quote', label: 'ציטוט מוביל למסך הבית', type: 'textarea', hideInTable: true },
+          { key: 'description', label: 'תוכן האיגרת המלא', type: 'textarea', required: true, hideInTable: true },
+          { key: 'file_path', label: 'קובץ / תמונה מצורפת', type: 'file', hideInTable: true },
+        ],
+      },
+      {
+        entity: 'documents',
+        label: 'מסמכים',
+        title: 'ניהול מסמכי תורה, הדרכה ופקודות',
+        subtitle: 'הוספה, עדכון ושיוך של מסמכים לעולמות תוכן ותחומים',
+        icon: <FileText className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'title', label: 'שם המסמך', required: true },
+          {
+            key: 'document_type_uuid',
+            label: 'סוג מסמך',
+            type: 'select',
+            options: lookups.documentTypes,
+            required: true,
+          },
+          {
+            key: 'domain_uuids',
+            label: 'עולמות תוכן',
+            type: 'multiselect',
+            options: lookups.domains,
+          },
+          {
+            key: 'subject_uuids',
+            label: 'תחומים',
+            type: 'multiselect',
+            options: lookups.subjects,
+          },
+          { key: 'document_date', label: 'תאריך', type: 'date' },
+          { key: 'active', label: 'פעיל', type: 'boolean', defaultValue: true },
+          { key: 'file_path', label: 'קובץ מצורף', type: 'file', hideInTable: true },
+          { key: 'description', label: 'תיאור המסמך', type: 'textarea', hideInTable: true },
+        ],
+      },
+      {
+        entity: 'references',
+        label: 'אסמכתאות',
+        title: 'ניהול אסמכתאות, תקלות והשבתות',
+        subtitle: 'ניהול הודעות השבתה, תקלות מערכתיות והקלות תורתיות',
+        icon: <AlertTriangle className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'title', label: 'כותרת האסמכתא', required: true },
+          {
+            key: 'reference_type_uuid',
+            label: 'סוג אסמכתא',
+            type: 'select',
+            options: lookups.referenceTypes,
+            required: true,
+          },
+          {
+            key: 'domain_uuids',
+            label: 'עולמות תוכן',
+            type: 'multiselect',
+            options: lookups.domains,
+          },
+          {
+            key: 'subject_uuids',
+            label: 'תחומים',
+            type: 'multiselect',
+            options: lookups.subjects,
+            hideInTable: true,
+          },
+          { key: 'start_date', label: 'תאריך ושעת התחלה', type: 'datetime' },
+          { key: 'end_date', label: 'תאריך ושעת סיום', type: 'datetime' },
+          {
+            key: 'description',
+            label: 'פירוט והנחיות',
+            type: 'textarea',
+            required: true,
+            hideInTable: true,
+          },
+        ],
+      },
+      {
+        entity: 'system_versions',
+        label: 'גרסאות מערכת',
+        title: 'ניהול גרסאות מערכת',
+        subtitle: 'תיעוד שחרורי גרסאות, תכולות, קבצי גרסה, עולמות תוכן ותחומים משויכים',
+        icon: <Cpu className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'title', label: 'שם המערכת והגרסה', required: true },
+          {
+            key: 'domain_uuids',
+            label: 'עולמות תוכן',
+            type: 'multiselect',
+            options: lookups.domains,
+          },
+          {
+            key: 'subject_uuids',
+            label: 'תחומים משויכים',
+            type: 'multiselect',
+            options: lookups.subjects,
+          },
+          { key: 'version_date', label: 'תאריך גרסה', type: 'date', required: true },
+          { key: 'file_path', label: 'קובץ מצורף', type: 'file' },
+          { key: 'description', label: 'תכולות הגרסה', type: 'textarea', required: true, hideInTable: true },
+        ],
+      },
+      {
+        entity: 'assessments',
+        label: 'ביקורות',
+        title: 'ניהול ביקורות כשירות (ביקורת אכ״א)',
+        subtitle: 'ריכוז ביקורות יחידה, תוצאות סיווג וממצאים',
+        icon: <ClipboardCheck className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'title', label: 'כותרת הביקורת', required: true },
+          {
+            key: 'unit_uuid',
+            label: 'יחידה',
+            type: 'select',
+            options: lookups.unitNames,
+            required: true,
+          },
+          {
+            key: 'status',
+            label: 'תוצאת ביקורת',
+            type: 'select',
+            options: [
+              { value: 'ביקורת לחיוב', label: 'ביקורת לחיוב' },
+              { value: 'ביקורת תקינה', label: 'ביקורת תקינה' },
+              { value: 'ביקורת לשלילה', label: 'ביקורת לשלילה' },
+            ],
+            required: true,
+          },
+          { key: 'assessment_date', label: 'תאריך ביקורת', type: 'date', required: true },
+          { key: 'description', label: 'ממצאים עיקריים', type: 'textarea', hideInTable: true },
+        ],
+      },
+      {
+        entity: 'league_scores',
+        label: 'ציוני מדדי משא״ן',
+        title: 'ניהול ציוני מדדי משא״ן (ליגת המשא״ן)',
+        subtitle: 'ניהול והזנת ציוני יחידות המסונכרנים אוטומטית עם גרף העמודות בליגת המשא״ן',
+        icon: <BarChart3 className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'pkd', label: 'פיקוד', required: true },
+          { key: 'ugd', label: 'אוגדה' },
+          { key: 'htv', label: 'חטיבה' },
+          { key: 'unit', label: 'יחידה', required: true },
+          { key: 'score_date', label: 'תאריך', type: 'date', required: true },
+          { key: 'score', label: 'ציון', type: 'number', min: 0, max: 100, step: '0.1', required: true },
+        ],
+      },
+    ],
+    [lookups]
+  );
+
+  const lookupConfigs = useMemo(
+    () => [
+      {
+        entity: 'categories',
+        label: 'קטגוריות',
+        title: 'ניהול קטגוריות ראשיות',
+        subtitle: 'קטגוריות תוכן לסיווג מסמכים, עדכונים וסוגי מסמכים',
+        icon: <Database className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'title', label: 'שם הקטגוריה', required: true },
+          { key: 'group_title', label: 'קבוצה ראשית', required: true },
+        ],
+      },
+      {
+        entity: 'subjects',
+        label: 'תחומים',
+        title: 'ניהול תחומים ותתי-נושאים',
+        subtitle: 'תחומים מקצועיים לסינון מסמכים, אסמכתאות וגרסאות מערכת',
+        icon: <FolderTree className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'title', label: 'שם התחום', required: true },
+          { key: 'group_title', label: 'קבוצת שיוך', required: true },
+        ],
+      },
+      {
+        entity: 'domains',
+        label: 'עולמות תוכן',
+        title: 'ניהול עולמות תוכן',
+        subtitle: 'עולמות התוכן הראשיים בפורטל (סדיר, מילואים, ת״ש, נפגעים, משמעת)',
+        icon: <Layers className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [{ key: 'title', label: 'שם עולם התוכן', required: true }],
+      },
+      {
+        entity: 'document_types',
+        label: 'סוגי מסמכים',
+        title: 'ניהול סוגי מסמכים',
+        subtitle: 'סוגי המסמכים המשויכים לקטגוריות השונות',
+        icon: <Tag className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'title', label: 'שם סוג המסמך', required: true },
+          {
+            key: 'category_uuid',
+            label: 'קטגוריה משויכת',
+            type: 'select',
+            options: lookups.categories,
+            required: true,
+          },
+        ],
+      },
+      {
+        entity: 'reference_types',
+        label: 'סוגי אסמכתאות',
+        title: 'ניהול סוגי אסמכתאות',
+        subtitle: 'סיווג סוגי תקלות, השבתות והנחיות דחופות',
+        icon: <Bookmark className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [{ key: 'title', label: 'שם סוג האסמכתא', required: true }],
+      },
+      {
+        entity: 'units',
+        label: 'שיוך ארגוני',
+        title: 'ניהול שיוך ארגוני ויחידות',
+        subtitle: 'עץ היחידות ההיררכי: פיקוד, אוגדה, חטיבה ויחידה',
+        icon: <Building2 className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [
+          { key: 'pkd', label: 'פיקוד', required: true },
+          { key: 'ugd', label: 'אוגדה' },
+          { key: 'htv', label: 'חטיבה' },
+          { key: 'unit', label: 'יחידה', required: true },
+        ],
+      },
+    ],
+    [lookups.categories]
+  );
+
+  const activeConfig =
+    activeTab === 'management'
+      ? managementConfigs.find((c) => c.entity === selectedManagementEntity) || managementConfigs[0]
+      : lookupConfigs.find((c) => c.entity === selectedLookupEntity) || lookupConfigs[0];
+
+  const currentSelectorList = activeTab === 'management' ? managementConfigs : lookupConfigs;
+  const activeEntityKey =
+    activeTab === 'management' ? selectedManagementEntity : selectedLookupEntity;
+  const setActiveEntityKey =
+    activeTab === 'management' ? setSelectedManagementEntity : setSelectedLookupEntity;
+
+  return (
+    <section className="view-screen active w-full min-h-[65vh] bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-7 flex flex-col gap-5">
+      {/* כותרת עמוד מנהלן + מעבר בין שני הטאבים הראשיים */}
+      <div className="inner-page-header flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold text-[#0f1c3c] flex items-center gap-2.5">
+            <Shield className="w-6 h-6 text-[#c9a24a]" />
+            <span>ניהול ומנהלן</span>
+          </h2>
+          <p className="text-sm text-slate-500 mt-1">
+            ניהול תוכן, הרשאות, הודעות, מסמכים וטבלאות ערכים מרכזיות בפורטל
+          </p>
+        </div>
+
+        {/* טאבים ראשיים: ניהול | טבלאות ערכים */}
+        <div className="flex items-center gap-2 bg-[#f4f7fb] border border-[#cad5e8] p-1.5 rounded-xl text-xs font-bold shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setActiveTab('management')}
+            className={`px-4 py-2 rounded-lg transition-all cursor-pointer font-bold ${
+              activeTab === 'management'
+                ? 'bg-[#0f1c3c] text-[#e2c27a] border-2 border-[#c9a24a] shadow-xs'
+                : 'bg-white hover:bg-[#EEF3FA] text-[#0f1c3c] border border-[#cad5e8] hover:border-[#c9a24a]'
+            }`}
+          >
+            ניהול ({managementConfigs.length} טבלאות)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('lookups')}
+            className={`px-4 py-2 rounded-lg transition-all cursor-pointer font-bold ${
+              activeTab === 'lookups'
+                ? 'bg-[#0f1c3c] text-[#e2c27a] border-2 border-[#c9a24a] shadow-xs'
+                : 'bg-white hover:bg-[#EEF3FA] text-[#0f1c3c] border border-[#cad5e8] hover:border-[#c9a24a]'
+            }`}
+          >
+            טבלאות ערכים ({lookupConfigs.length} טבלאות)
+          </button>
+        </div>
+      </div>
+
+      {/* סרגל בחירת טבלה בתוך הטאב הפעיל */}
+      <div className="flex flex-wrap gap-2 bg-[#fbfaf6] border border-[#e5dec9] rounded-2xl p-3">
+        {currentSelectorList.map((cfg) => {
+          const isSelected = cfg.entity === activeEntityKey;
+          const count = counts[cfg.entity] ?? 0;
+          return (
+            <button
+              key={cfg.entity}
+              type="button"
+              onClick={() => setActiveEntityKey(cfg.entity)}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                isSelected
+                  ? 'bg-[#0f1c3c] text-[#e2c27a] border-[#c9a24a] shadow-xs'
+                  : 'bg-white text-[#0f1c3c] border-slate-200 hover:border-[#c9a24a] hover:bg-slate-50'
+              }`}
+            >
+              <span className={isSelected ? 'text-[#e2c27a]' : 'text-[#0f1c3c]'}>
+                {React.cloneElement(cfg.icon, {
+                  className: `w-3.5 h-3.5 ${isSelected ? 'text-[#e2c27a]' : 'text-[#c9a24a]'}`,
+                })}
+              </span>
+              <span>{cfg.label}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                  isSelected
+                    ? 'bg-[#c9a24a]/25 text-[#e2c27a]'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* קומפוננטת הטבלה הגנרית עבור הטבלה שנבחרה */}
+      <GenericTableManager
+        entity={activeConfig.entity}
+        title={activeConfig.title}
+        subtitle={activeConfig.subtitle}
+        icon={activeConfig.icon}
+        columns={activeConfig.columns}
+        onItemChanged={loadAllLookupsAndCounts}
+      />
+    </section>
+  );
+};

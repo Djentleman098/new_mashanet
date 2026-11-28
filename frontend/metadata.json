@@ -1,0 +1,8 @@
+{
+  "name": "Remix משא\"נט - פורטל חיל המשא\"ן",
+  "description": "מרכז הידע והפלטפורמה המרכזית של חיל המשא\"ן: תורה חילית, אסמכתאות, פקודות כוח אדם, ביקורת ותחקירים.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+duckdb
+ldap3
+python-dotenv
+python-multipart
+rapidfuzz

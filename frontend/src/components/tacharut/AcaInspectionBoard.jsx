@@ -1,0 +1,238 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { Award, ShieldCheck, AlertTriangle, FileCheck2, Loader2 } from 'lucide-react';
+import { api } from '../../api/axiosClient';
+
+const STATUS_CONFIG = {
+  'ביקורת לחיוב': {
+    label: 'ביקורת לחיוב',
+    icon: Award,
+    textColor: 'text-emerald-800',
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    activeTabClass: 'bg-emerald-700 text-white border-emerald-800',
+  },
+  'ביקורת תקינה': {
+    label: 'ביקורת תקינה',
+    icon: ShieldCheck,
+    textColor: 'text-sky-800',
+    badgeClass: 'bg-sky-50 text-sky-800 border-sky-200',
+    activeTabClass: 'bg-sky-700 text-white border-sky-800',
+  },
+  'ביקורת לשלילה': {
+    label: 'ביקורת לשלילה',
+    icon: AlertTriangle,
+    textColor: 'text-red-800',
+    badgeClass: 'bg-red-50 text-red-800 border-red-200',
+    activeTabClass: 'bg-red-700 text-white border-red-800',
+  },
+};
+
+export const AcaInspectionBoard = () => {
+  const [inspections, setInspections] = useState([]);
+  const [lookupCommands, setLookupCommands] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedStatus, setSelectedStatus] = useState('all');
+  const [selectedCommand, setSelectedCommand] = useState('all');
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await api.loader.loadScreen('screen_tacharut');
+        if (mounted) {
+          setInspections(res.data?.aca_inspections || []);
+          setLookupCommands(res.lookups?.commands || []);
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const counts = useMemo(() => {
+    return {
+      all: inspections.length,
+      'ביקורת לחיוב': inspections.filter((i) => i.status === 'ביקורת לחיוב').length,
+      'ביקורת תקינה': inspections.filter((i) => i.status === 'ביקורת תקינה').length,
+      'ביקורת לשלילה': inspections.filter((i) => i.status === 'ביקורת לשלילה').length,
+    };
+  }, [inspections]);
+
+  const commands = useMemo(() => {
+    const merged = [
+      ...lookupCommands,
+      ...inspections.map((i) => i.command).filter((c) => c && c !== 'לא משויך'),
+    ];
+    return [...new Set(merged)];
+  }, [lookupCommands, inspections]);
+
+  const filteredInspections = useMemo(() => {
+    return inspections.filter((item) => {
+      if (selectedStatus !== 'all' && item.status !== selectedStatus) return false;
+      if (selectedCommand !== 'all' && item.command !== selectedCommand) return false;
+      return true;
+    });
+  }, [inspections, selectedStatus, selectedCommand]);
+
+  if (loading) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl p-10 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
+        <Loader2 className="w-5 h-5 animate-spin text-[#c9a24a]" />
+        <span>טוען תוצאות ביקורות אכ״א...</span>
+      </div>
+    );
+  }
+
+  return (
+    <section
+      className="aca-inspection-board bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden"
+      dir="rtl"
+      aria-label="ביקורת אכ״א - סיווג יחידות"
+    >
+      {/* Header */}
+      <div className="p-4 sm:px-6 border-b border-slate-200 bg-gradient-to-l from-[#fbfaf6] to-white flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-bold text-[#8c6b1f] mb-0.5">
+            <FileCheck2 className="w-4 h-4" />
+            <span>ענף ביקורת אכ״א · סיכום ממצאים וסיווג יחידות</span>
+          </div>
+          <h2 className="text-lg sm:text-xl font-black text-[#0f1c3c] font-serif">
+            ביקורת אכ״א — התפלגות יחידות לפי תוצאה
+          </h2>
+        </div>
+
+        {/* Summary Counters */}
+        <div className="flex items-center gap-4 text-xs tabular-nums flex-wrap">
+          <div className="flex items-center gap-1.5 text-emerald-800 font-bold">
+            <Award className="w-4 h-4" />
+            <span>לחיוב: {counts['ביקורת לחיוב']}</span>
+          </div>
+          <span className="text-slate-300" aria-hidden="true">|</span>
+          <div className="flex items-center gap-1.5 text-sky-800 font-bold">
+            <ShieldCheck className="w-4 h-4" />
+            <span>תקינה: {counts['ביקורת תקינה']}</span>
+          </div>
+          <span className="text-slate-300" aria-hidden="true">|</span>
+          <div className="flex items-center gap-1.5 text-red-800 font-bold">
+            <AlertTriangle className="w-4 h-4" />
+            <span>לשלילה: {counts['ביקורת לשלילה']}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters Toolbar (ללא התנגשות בין הכפתורים לדרופ-דאון קומפקטי) */}
+      <div className="px-4 sm:px-6 py-3 bg-[#F8FAFC] border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+          <button
+            type="button"
+            onClick={() => setSelectedStatus('all')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer whitespace-nowrap tabular-nums ${
+              selectedStatus === 'all'
+                ? 'bg-[#0f1c3c] text-[#e2c27a] border-[#c9a24a] shadow-xs'
+                : 'bg-white text-slate-700 border-slate-300 hover:border-[#c9a24a]'
+            }`}
+          >
+            כל היחידות ({counts.all})
+          </button>
+
+          {(['ביקורת לחיוב', 'ביקורת תקינה', 'ביקורת לשלילה']).map((statusKey) => {
+            const cfg = STATUS_CONFIG[statusKey];
+            const Icon = cfg.icon;
+            const isActive = selectedStatus === statusKey;
+            return (
+              <button
+                key={statusKey}
+                type="button"
+                onClick={() => setSelectedStatus(statusKey)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums ${
+                  isActive
+                    ? cfg.activeTabClass
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{cfg.label} ({counts[statusKey]})</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="shrink-0">
+          <select
+            value={selectedCommand}
+            onChange={(e) => setSelectedCommand(e.target.value)}
+            aria-label="סינון לפי פיקוד"
+            className="aca-command-select bg-white border border-slate-300 focus:border-[#c9a24a] rounded-lg text-xs font-bold text-[#0f1c3c] outline-none cursor-pointer"
+          >
+            <option value="all">כל הפיקודים</option>
+            {commands.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Slim Compact Table fitted to 100% width with zero horizontal scrolling */}
+      <div className="w-full">
+        {filteredInspections.length > 0 ? (
+          <table className="aca-table w-full table-fixed text-right text-xs border-collapse">
+            <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500 font-bold">
+              <tr>
+                <th className="py-2 px-3 w-[112px]">סיווג</th>
+                <th className="py-2 px-3 w-[22%]">יחידה</th>
+                <th className="py-2 px-3 hidden lg:table-cell w-[20%]">שיוך פיקודי</th>
+                <th className="py-2 px-3 hidden sm:table-cell">ממצאים עיקריים</th>
+                <th className="py-2 px-3 hidden md:table-cell w-[86px]">תאריך</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredInspections.map((item) => {
+                const cfg = STATUS_CONFIG[item.status] || STATUS_CONFIG['ביקורת תקינה'];
+                const Icon = cfg.icon;
+                return (
+                  <tr key={item.uuid} className="hover:bg-[#fbfaf6]/80 transition-colors">
+                    <td className="py-2 px-3 align-middle">
+                      <span
+                        className={`inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-md border text-[10.5px] whitespace-nowrap ${cfg.badgeClass}`}
+                      >
+                        <Icon className="w-3 h-3 shrink-0" />
+                        <span>{cfg.label}</span>
+                      </span>
+                    </td>
+                    <td className="py-2 px-3 align-middle">
+                      <div className="font-bold text-[#0f1c3c] leading-snug break-words">
+                        {item.unitName}
+                      </div>
+                      <div className="text-[11px] text-slate-500 lg:hidden truncate mt-0.5">
+                        {item.hierarchy}
+                      </div>
+                    </td>
+                    <td className="py-2 px-3 text-slate-500 align-middle hidden lg:table-cell break-words leading-snug">
+                      {item.hierarchy}
+                    </td>
+                    <td className="py-2 px-3 text-slate-600 align-middle hidden sm:table-cell">
+                      <div className="truncate" title={item.findings}>
+                        {item.findings}
+                      </div>
+                    </td>
+                    <td className="py-2 px-3 font-mono tabular-nums text-slate-500 align-middle hidden md:table-cell whitespace-nowrap">
+                      {new Date(item.date).toLocaleDateString('he-IL')}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <div className="p-10 text-center text-xs text-slate-500">
+            לא נמצאו ביקורות אכ״א התואמות את הסינון שנבחר.
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};

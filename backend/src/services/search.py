@@ -3,7 +3,7 @@ from src.config import TABLES
 from src.services.auth import verify_permission, current_username
 from src.db.database import get_db_connection
 
-router = APIRouter(prefix='/api/search', tags=['Search'])
+router = APIRouter(prefix='/api', tags=['Search'])
 
 # Hebrew normalization patterns for fuzzy matching
 HEBREW_FINALS = {
@@ -128,6 +128,7 @@ def search_in_table(conn, table_name, search_term, username, max_results=50):
     """
     Search for a term in a database table.
     Returns matching records with relevance scores.
+    Uses in-memory normalization since DuckDB doesn't have a normalize_hebrew function.
     """
     verify_permission(username, 'get', table_name)
 
@@ -138,60 +139,114 @@ def search_in_table(conn, table_name, search_term, username, max_results=50):
     if not text_columns:
         return []
 
-    # Get search tokens
-    tokens = tokenize_hebrew(search_term)
+    # Get search tokens - normalize the search term first
+    normalized_search_term = normalize_hebrew(search_term)
+    tokens = tokenize_hebrew(normalized_search_term)
     if not tokens:
         return []
 
-    # Build WHERE clause for text columns
-    # Match if ALL tokens are found (in any order) in any text column
-    where_clauses = []
-    for token in tokens:
-        token_escaped = token.replace("'", "''")
-        col_conditions = " OR ".join([f"LOWER(COALESCE({col}, '')) LIKE '%{token_escaped}%'" for col in text_columns])
-        where_clauses.append(f"({col_conditions})")
-
-    full_where = " AND ".join(where_clauses)
-
-    # Build the similarity condition for relevance calculation
-    # This checks if all tokens appear anywhere in the record
-    token_patterns = []
-    for token in tokens:
-        token_escaped = token.replace("'", "''")
-        patterns = " OR ".join([f"COALESCE({col}, '') LIKE '%{token_escaped}%'" for col in text_columns])
-        token_patterns.append(f"({patterns})")
-
-    similarity_condition = " AND ".join(token_patterns)
-
-    query = f"""
-        SELECT *,
-               (CASE
-                   WHEN {similarity_condition}
-                   THEN 100
-                   ELSE 0
-               END) as relevance
-        FROM "{table_name}"
-        WHERE deleted_at IS NULL
-          AND {full_where}
-        ORDER BY relevance DESC
-        LIMIT ?
-    """
-
+    # Fetch all non-deleted records
+    query = f'SELECT * FROM "{table_name}" WHERE deleted_at IS NULL'
     try:
-        results = conn.execute(query, [max_results]).fetchall()
-        columns = [c[0] for c in conn.execute(f"DESCRIBE \"{table_name}\"").fetchall()]
-        return [dict(zip(columns, r)) for r in results]
+        results = conn.execute(query).fetchall()
+        columns = [c[0] for c in cols]
     except Exception:
-        # Fallback to simpler search if the complex query fails
-        query = f"""
-            SELECT * FROM "{table_name}"
-            WHERE deleted_at IS NULL
-            ORDER BY created_at DESC
-            LIMIT ?
-        """
-        results = conn.execute(query, [max_results]).fetchall()
-        columns = [c[0] for c in conn.execute(f"DESCRIBE \"{table_name}\"").fetchall()]
-        return [dict(zip(columns, r)) for r in results]
+        return []
+
+    # Convert to list of dicts
+    records = [dict(zip(columns, r)) for r in results]
+
+    # Filter and rank records in memory
+    matching_records = []
+
+    for record in records:
+        # Check if any text field contains all tokens (normalized)
+        all_tokens_found = True
+        for token in tokens:
+            token_found = False
+            for col in text_columns:
+                col_value = record.get(col) or ''
+                normalized_col = normalize_hebrew(str(col_value))
+                if token.lower() in normalized_col:
+                    token_found = True
+                    break
+            if not token_found:
+                all_tokens_found = False
+                break
+
+        if not all_tokens_found:
+            continue
+
+        # Calculate relevance score
+        score = 0
+
+        # Check title/name fields
+        title_field = record.get('title') or record.get('name') or ''
+        if title_field:
+            score += hebrew_similarity(search_term, str(title_field)) * 1.5
+
+        # Check description/notes fields
+        desc_field = record.get('description') or record.get('notes') or ''
+        if desc_field:
+            score += hebrew_similarity(search_term, str(desc_field))
+
+        # Check technical fields
+        tech_field = record.get('technical_title') or record.get('pkd') or record.get('ugd') or ''
+        if tech_field:
+            score += hebrew_similarity(search_term, str(tech_field))
+
+        # Check if exact match in title
+        if title_field and normalize_hebrew(str(title_field)) == normalized_search_term:
+            score += 50
+
+        # Check if all tokens found in any field
+        if tokens:
+            all_text = ' '.join(str(v).lower() for v in record.values() if v)
+            all_found = all(normalize_hebrew(token) in all_text for token in tokens)
+            if all_found:
+                score += 30
+
+        if score > 0:
+            matching_records.append({
+                'record': record,
+                'score': score,
+                'reasons': []
+            })
+
+    # Sort by score and take top results
+    matching_records.sort(key=lambda x: x['score'], reverse=True)
+    top_results = matching_records[:max_results]
+
+    # Build result objects
+    result_objects = []
+    for r in top_results:
+        record = r['record']
+        title_field = record.get('title') or record.get('name') or ''
+        desc_field = record.get('description') or record.get('notes') or ''
+        tech_field = record.get('technical_title') or record.get('pkd') or record.get('ugd') or ''
+
+        reasons = []
+        if title_field and hebrew_similarity(search_term, str(title_field)) > 70:
+            reasons.append('התאמת כותרת')
+        if desc_field and hebrew_similarity(search_term, str(desc_field)) > 60:
+            reasons.append('התאם תיאור')
+        if tech_field and hebrew_similarity(search_term, str(tech_field)) > 70:
+            reasons.append('מזהה טכני')
+
+        result_objects.append({
+            'uuid': record.get('uuid'),
+            'title': title_field or str(record.get('pkd', '')),
+            'description': desc_field or record.get('unit') or '',
+            'entity': table_name,  # Will be mapped later
+            'badge': table_name.replace('_', ' ').title(),
+            'view': 'home',
+            'source_table': table_name,
+            'score': r['score'],
+            'date': record.get('document_date') or record.get('created_at') or record.get('start_date'),
+            'reasons': reasons,
+        })
+
+    return result_objects
 
 
 def search_global(search_term, username, max_results=100):
@@ -251,63 +306,20 @@ def build_search_response(search_term, username, max_results=50):
         entity_type, view = source_mapping.get(table, (table, 'home'))
 
         for record in records:
-            # Calculate relevance score
-            score = 0
-
-            # Check title/name fields
-            title_field = record.get('title') or record.get('name') or ''
-            if title_field:
-                score += hebrew_similarity(search_term, title_field) * 1.5
-
-            # Check description/notes fields
-            desc_field = record.get('description') or record.get('notes') or ''
-            if desc_field:
-                score += hebrew_similarity(search_term, desc_field)
-
-            # Check technical fields
-            tech_field = record.get('technical_title') or record.get('pkd') or record.get('ugd') or ''
-            if tech_field:
-                score += hebrew_similarity(search_term, tech_field)
-
-            # Check if exact match in title
-            if title_field and normalize_hebrew(title_field) == norm_term:
-                score += 50
-
-            # Check if all tokens found in any field
-            if norm_tokens:
-                all_text = ' '.join(str(v).lower() for v in record.values() if v)
-                all_found = all(token in all_text for token in norm_tokens)
-                if all_found:
-                    score += 30
-
-            # Build result object
             result = {
                 'uuid': record.get('uuid'),
-                'title': title_field or str(record.get('pkd', '')),
-                'description': desc_field or record.get('unit') or '',
+                'title': record.get('title') or '',
+                'description': record.get('description') or '',
                 'entity': entity_type,
                 'badge': table.replace('_', ' ').title(),
                 'view': view,
                 'source_table': table,
-                'score': score,
-                'date': record.get('document_date') or record.get('created_at') or record.get('start_date'),
+                'score': record.get('score', 0),
+                'date': record.get('date'),
+                'reasons': record.get('reasons', []),
             }
 
-            # Add relevance reasons
-            reasons = []
-            if title_field and hebrew_similarity(search_term, title_field) > 70:
-                reasons.append('התאמת כותרת')
-            if desc_field and hebrew_similarity(search_term, desc_field) > 60:
-                reasons.append('התאם תיאור')
-            if tech_field and hebrew_similarity(search_term, tech_field) > 70:
-                reasons.append('מזהה טכני')
-            if norm_tokens and all(token in str(record).lower() for token in norm_tokens):
-                reasons.append('התאמת כל מילים')
-
-            if reasons:
-                result['reasons'] = list(set(reasons))
-
-            if score > 0:
+            if result['score'] > 0:
                 all_matches.append(result)
 
     # Sort by score (descending) and take top results
@@ -316,7 +328,7 @@ def build_search_response(search_term, username, max_results=50):
     return all_matches[:max_results]
 
 
-@router.get('/')
+@router.get('/search')
 def global_search(request: Request, q: str = '', limit: int = 50):
     """
     Global search endpoint for the Mashanet application.

@@ -1,6 +1,6 @@
-backend/.env
-backend/venv/
-__pycache__/
-*.duckdb
-*.duckdb.wal
-db/files/*
+# backend/.env
+# backend/venv/
+# __pycache__/
+# *.duckdb
+# *.duckdb.wal
+# db/files/*

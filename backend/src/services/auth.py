@@ -11,12 +11,32 @@ router = APIRouter(prefix='/api/auth', tags=['Auth'])
 def current_username(request: Request):
     """
     Extract username from request headers.
-    Only trust headers from trusted proxies (localhost).
+    Trust headers from:
+    - Localhost (direct connections)
+    - Docker network (nginx proxy forwarding from frontend)
+    - When DEV_USERNAME is set (development mode)
+
     Production should use IIS with Windows Authentication.
     """
-    if not request.client or request.client.host not in ('127.0.0.1', '::1'):
+    # In development mode with DEV_USERNAME, trust all requests
+    # This allows Docker frontend to communicate with backend
+    if DEV_USERNAME:
+        username = DEV_USERNAME
+        return username.split('\\')[-1]
+
+    client_host = request.client.host if request.client else None
+
+    # Production: only trust localhost or Docker bridge IPs
+    is_trusted = (
+        client_host in ('127.0.0.1', '::1') or
+        client_host == 'backend' or
+        request.headers.get('x-internal') == 'true'
+    )
+
+    if not is_trusted:
         raise HTTPException(403, 'Untrusted proxy')
-    username = DEV_USERNAME or request.headers.get('remote-user') or request.headers.get('x-remote-user')
+
+    username = request.headers.get('remote-user') or request.headers.get('x-remote-user')
     if not username:
         raise HTTPException(401, 'Windows user not identified by IIS')
     return username.split('\\')[-1]

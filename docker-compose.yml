@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   backend:
     build:
@@ -11,7 +9,7 @@ services:
       - PYTHONDONTWRITEBYTECODE=1
       - DB_PATH=/app/data/mashanet.duckdb
       - FILES_PATH=/app/data/files
-      - DEV_USERNAME=${DEV_USERNAME:-}
+      - DEV_USERNAME=admin
       - AD_SERVER=${AD_SERVER:-}
       - AD_DOMAIN=${AD_DOMAIN:-}
       - AD_SERVICE_USER=${AD_SERVICE_USER:-}
@@ -42,6 +40,9 @@ services:
         condition: service_healthy
     environment:
       - VITE_API_BASE_URL=/api
+      - FILES_PATH=/usr/share/nginx/html/data/files
+    volumes:
+      - frontend_data:/usr/share/nginx/html/data
     networks:
       - mashanet-network
     ports:
@@ -64,4 +65,10 @@ volumes:
     driver_opts:
       type: none
       device: ${BACKEND_DATA_PATH:-./db}
+      o: bind
+  frontend_data:
+    driver: local
+    driver_opts:
+      type: none
+      device: ${FRONTEND_DATA_PATH:-./frontend/data}
       o: bind

@@ -6,9 +6,11 @@ router = APIRouter(prefix='/api/crud', tags=['Table CRUD'])
 def quote(s): return '"' + s.replace('"', '""') + '"'
 def check(conn, table, keys=(), write=False):
     if table not in TABLES: raise HTTPException(404, 'Unknown table')
-    cols = {r[0] for r in conn.execute('describe '+quote(table)).fetchall()}
+    describe_result = conn.execute('describe '+quote(table)).fetchall()
+    cols = {r[0] for r in describe_result}
     if write: cols -= {'uuid','created_at','updated_at','deleted_at'}
-    if not set(keys) <= cols: raise HTTPException(400, 'Invalid fields')
+    if not set(keys) <= cols:
+        raise HTTPException(400, 'Invalid fields')
 def db_fetch(table_name: str, filters: dict = None):
     filters = filters or {}
     with get_db_connection() as conn:

@@ -30,9 +30,10 @@ create table if not exists "links" (
     updated_at timestamp default current_timestamp not null,
     deleted_at timestamp,
     title varchar not null,
+    file_path varchar,
+    "order" integer,
     link varchar not null,
     description varchar,
-    file_path varchar,
     active boolean default true not null
 );
 
@@ -62,6 +63,7 @@ create table if not exists "updates" (
     username varchar,
     category_uuid uuid references categories(uuid),
     subject_uuid uuid references subjects(uuid),
+    section_key varchar,
     title varchar not null,
     description varchar,
     active_from timestamp default current_timestamp not null,
@@ -86,11 +88,12 @@ create table if not exists "commander_message" (
     updated_at timestamp default current_timestamp not null,
     deleted_at timestamp,
     title varchar not null,
-    description varchar,
-    file_path varchar,
+    badge varchar,
     author varchar,
     letter_date timestamp,
-    quote varchar
+    quote varchar,
+    description varchar,
+    file_path varchar
 );
 
 create table if not exists "domains" (
@@ -231,6 +234,8 @@ create table if not exists "assessments" (
     deleted_at timestamp,
     unit_uuid uuid references units(uuid),
     title varchar not null,
+    status varchar,
+    assessment_date timestamp,
     description varchar,
     document_uuid uuid references documents(uuid)
 );

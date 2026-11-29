@@ -2,282 +2,57 @@
 
 מערכת מתקדמת לניהול תורא חילית, אסמכתאות, מערכות וتحקירים ליח"ן משאבי האנוש.
 
-## אפיון sistema
-
-- **Frontend**: React/Vite SPA with custom routing and component architecture
-- **Backend**: Python FastAPI with DuckDB database
-- **Authentication**: Windows SSO via IIS with AD integration
-- **File Storage**: Local filesystem or UNC path for production
-
-## Quick Start (Local Development)
+## Quick Start
 
 ### Prerequisites
 
-- Python 3.10+
-- Node.js 18+ (for React frontend)
-- Windows Server or Windows 10/11 (for local development)
+- Python 3.11+ (for backend)
+- Node.js 18+ (for build only - not required at runtime)
+- Windows Server 2016+ or Windows 10+
 
-## Docker Deployment (Recommended)
-
-The application can be run using Docker Compose for a complete, containerized environment.
-
-### Prerequisites
-
-- Docker Desktop (Windows/Mac) or Docker Engine (Linux)
-- Docker Compose plugin
-
-### Docker Setup
-
-1. **Copy environment template**
-   ```powershell
-   Copy-Item .env.docker.example .env
-   ```
-
-2. **Edit `.env` file**:
-   - Set `DEV_USERNAME` for local development mode
-   - Configure AD settings for production
-
-3. **Build and start containers**
-   ```powershell
-   docker compose up --build
-   ```
-
-4. **Access the application**
-   - Frontend: http://localhost:3000
-   - Backend API: http://localhost:8000/api
-   - API docs: http://localhost:8000/docs
-
-### Docker Compose Commands
+### Local Development
 
 ```powershell
-# Start containers
-docker compose up -d
-
-# Stop containers
-docker compose down
-
-# Stop and remove volumes (database and files)
-docker compose down -v
-
-# View logs
-docker compose logs -f
-
-# Rebuild and restart
-docker compose up --build
-
-# Execute command in running container
-docker compose exec backend python init_db.py --seed
+# Run the local deployment script
+deploy_local.bat
 ```
 
-### Docker Volumes
+This will:
+1. Build the React frontend into static files
+2. Create `deployment_local/` with the compiled frontend
+3. Set up Python virtual environment in `deployment_local/venv/`
+4. Install all dependencies (from wheels if available)
+5. Initialize DuckDB (or use existing database)
+6. Copy the FastAPI backend
 
-- `backend_data` - Persistent database and file storage
-  - Database: `/app/data/mashanet.duckdb`
-  - Files: `/app/data/files/`
-
-### Backend Setup
-
+**To start the application:**
 ```powershell
-# Navigate to backend directory
-cd backend
-
-# Create virtual environment
-py -3 -m venv venv
-
-# Activate virtual environment
+cd deployment_local
 .\venv\Scripts\activate
-
-# Install dependencies
-python -m pip install -r requirements.txt
-
-# Copy environment template
-Copy-Item .env.example .env
-
-# Edit .env and configure:
-# - DEV_USERNAME=localadmin (for local dev only)
-# - AD_SERVER, AD_DOMAIN, etc. (for production)
-
-# Initialize database
-python init_db.py --admin localadmin
-
-# Start backend server
 python main.py
-# Backend runs on http://127.0.0.1:8000
-# API docs at http://127.0.0.1:8000/docs
 ```
 
-### Frontend Setup
+**Application URL**: http://localhost:8000
+
+### Production (IIS)
 
 ```powershell
-# Navigate to frontend directory
-cd frontend
-
-# Install dependencies
-npm install
-
-# Copy environment template
-Copy-Item .env.example .env
-
-# Edit .env and set API base URL:
-# VITE_API_BASE_URL=http://localhost:8000/api
-
-# Start development server
-npm run dev
-# Frontend runs on http://localhost:3000
+# Run the IIS deployment script
+deploy_iis.bat
 ```
 
-### Start Both (Single Command)
+This will:
+1. Build the React frontend
+2. Create `deployment_iis/` with the compiled frontend and backend
+3. Set up Python virtual environment in `deployment_iis/venv/`
+4. Initialize DuckDB
+5. Copy IIS web.config for reverse proxy
 
-```powershell
-# Terminal 1: Backend
-cd backend
-.\venv\Scripts\activate
-python init_db.py --admin localadmin --seed
-python main.py
-
-# Terminal 2: Frontend
-cd frontend
-npm run dev
-```
-
-## Development Database
-
-The application uses DuckDB for database storage.
-
-### Default Database Location
-- **Development**: `db/mashanet.duckdb`
-- **Files Storage**: `db/files/`
-
-### Seed Data
-Run with `--seed` flag to populate sample data:
-```powershell
-python init_db.py --admin localadmin --seed
-```
-
-Seed data includes:
-- Sample users (localadmin, readonlyuser)
-- Roles (admin, read_only)
-- Categories, subjects, domains
-- Commander message
-- Sample documents
-- Updates feed
-- Links
-- References (אסמכתאות)
-- System versions
-- Units (organization chart)
-- Assessments and league scores
-
-## Production Deployment
-
-### Prerequisites
-- Windows Server 2019+
-- IIS with Windows Authentication
-- Python 3.10+ with virtual environment
-- Network share for file storage (UNC path)
-
-### IIS Configuration
-
-1. **Windows Authentication**
-   - Enable Windows Authentication
-   - Disable Anonymous Authentication
-   - Configure provider to NTLM or Kerberos
-
-2. **Reverse Proxy (ARR)**
-   - Install Application Request Routing
-   - Configure rule to proxy `/api` to backend:8000
-   - Preserve X-Forwarded-For header
-   - **IMPORTANT**: Backend must not be externally accessible
-
-3. **Static Files**
-   - Serve `frontend/dist/` as root
-   - Proxy `/api` to FastAPI backend
-
-### Backend Configuration (.env)
-
-```env
-# Remove DEV_USERNAME in production!
-# DEV_USERNAME=
-
-# Active Directory (required for production)
-AD_SERVER=ldaps://ad.company.com
-AD_DOMAIN=COMPANY
-AD_SERVICE_USER=sso_service_account
-AD_SERVICE_PASSWORD=******
-AD_SEARCH_BASE=OU=Users,DC=company,DC=com
-
-# Database (local or network)
-DB_PATH=C:\inetpub\mashanet\mashanet.duckdb
-
-# Files (network share recommended)
-FILES_PATH=\\fileserver\mashanet_files
-```
-
-### Production Database Initialization
-
-```powershell
-# Initialize without admin (SSO will handle auth)
-python init_db.py
-
-# Do NOT run with --admin in production
-```
-
-### File Storage Security
-
-- Files stored outside web root
-- UNC paths for network sharing
-- Path traversal prevention implemented
-- File extensions validated on upload
-
-## API Documentation
-
-### Endpoints
-
-#### Authentication
-- `GET /api/auth/me` - Get current user info
-- `GET /api/auth/roles` - List available roles
-- `GET /api/auth/me/full` - Complete user information
-
-#### Screen Loading
-- `GET /api/loader/{screen_id}` - Load screen data
-- `GET /api/loader/home` - Home screen
-- `GET /api/loader/torah` - Torah screen
-- `GET /api/loader/asmachta` - Asmachta screen
-- `GET /api/loader/maarachot` - Maarachot screen
-- `GET /api/loader/bikoret` - Bikoret screen
-- `GET /api/loader/tachkirim` - Tachkirim screen
-
-#### Search
-- `GET /api/search?q={term}` - Global Hebrew fuzzy search
-  - `q` - Search query (required)
-  - `limit` - Maximum results (default: 50)
-  - Returns: `query`, `count`, `limit`, `results` with relevance scores
-
-#### CRUD Operations
-- `GET /api/crud/{table}` - List records
-- `GET /api/crud/{table}/{uuid}` - Get record
-- `POST /api/crud/{table}` - Create record
-- `PATCH /api/crud/{table}/{uuid}` - Update record
-- `DELETE /api/crud/{table}/{uuid}` - Delete record (soft)
-
-#### File Management
-- `GET /api/crud_files/{uuid}` - Download file
-- `POST /api/crud_files` - Upload file
-- `PATCH /api/crud_files/{uuid}` - Update metadata
-- `DELETE /api/crud_files/{uuid}` - Delete file
-
-### Authentication Flow
-
-1. **Development Mode**: `DEV_USERNAME` in `.env` sets authenticated user
-2. **Production Mode**: IIS Windows Authentication + AD lookup
-3. **User info** retrieved from AD via LDAP
-4. **Roles** checked against `auth` table
-
-### Permissions
-
-| Role | Permissions |
-|------|-------------|
-| admin | Full access to all endpoints |
-| read_only | Read-only access (except auth/role/visits) |
+**To deploy to Windows Server:**
+1. Copy the entire `deployment_iis/` directory to the server
+2. Configure IIS (see `deployment_iis/README.md` on the server)
+3. Run `start_backend.bat` to start the FastAPI backend
+4. Visit http://localhost
 
 ## Project Structure
 
@@ -286,115 +61,180 @@ new_mashanet/
 ├── backend/
 │   ├── main.py                  # FastAPI entry point
 │   ├── init_db.py               # Database initialization
-│   ├── requirements.txt         # Python dependencies
-│   ├── .env.example            # Environment template
-│   ├── .env                    # Environment variables (local)
-│   ├── .dockerignore           # Docker ignore rules
-│   ├── Dockerfile              # Backend Docker image
+│   ├── .env                     # Environment variables
 │   └── src/
-│       ├── config.py           # Configuration
+│       ├── config.py            # Configuration
 │       ├── db/
-│       │   ├── database.py     # DuckDB connection
+│       │   ├── database.py      # DuckDB connection
 │       │   └── __init__.py
 │       └── services/
-│           ├── auth.py         # Authentication
-│           ├── search.py       # Hebrew fuzzy search
-│           ├── crud.py         # CRUD operations
-│           ├── crud_files.py   # File management
-│           ├── loader.py       # Screen loader
+│           ├── auth.py          # Authentication
+│           ├── search.py        # Hebrew fuzzy search
+│           ├── crud.py          # CRUD operations
+│           ├── crud_files.py    # File management
+│           ├── loader.py        # Screen data loader
 │           └── __init__.py
 ├── frontend/
 │   ├── package.json
-│   ├── .env.example
-│   ├── .env                    # Environment variables (local)
-│   ├── .dockerignore           # Docker ignore rules
-│   ├── Dockerfile              # Frontend Docker image
-│   ├── nginx.conf              # Nginx configuration
 │   ├── src/
-│   │   ├── api/                # API clients
-│   │   │   └── axiosClient.js
-│   │   ├── pages/              # Page components
-│   │   ├── components/         # Reusable components
-│   │   ├── utils/              # Helper functions
+│   │   ├── pages/               # Page components
+│   │   ├── components/          # Reusable components
 │   │   ├── App.jsx
 │   │   └── main.jsx
-│   └── public/                 # Static assets
+│   └── dist/                    # Built frontend (generated)
 ├── db/
-│   ├── schema.sql              # Database schema
-│   ├── seed_data.sql           # Development seed data
-│   ├── files/                  # File storage
-│   └── migrations/             # Database migrations
-├── docker-compose.yml          # Docker Compose configuration
-├── .env.docker.example         # Docker environment template
-└── README.md
+│   ├── schema.sql               # Database schema
+│   ├── seed_data.sql            # Development seed data
+│   └── files/                   # File storage
+├── IIS/
+│   └── web.config               # IIS reverse proxy configuration
+├── deploy_local.bat             # Local deployment script
+├── deploy_iis.bat               # IIS deployment script
+├── README.md
+└── ...
 ```
 
-## Environment Variables
+## Deployment Scripts
+
+### deploy_local.bat
+
+Creates a complete local deployment at `deployment_local/`:
+
+- Builds React frontend into static files
+- Copies compiled frontend to `deployment_local/frontend/`
+- Copies backend source to `deployment_local/backend/`
+- Sets up Python virtual environment at `deployment_local/venv/`
+- Installs dependencies (from local wheels or PyPI)
+- Copies database schema
+- Preserves existing database and uploaded files
+- Creates IIS web.config
+
+**Use for:** Local development and testing
+
+### deploy_iis.bat
+
+Creates a complete IIS deployment at `deployment_iis/`:
+
+- Builds React frontend into static files
+- Copies compiled frontend to `deployment_iis/frontend/`
+- Copies backend source to `deployment_iis/backend/`
+- Sets up Python virtual environment at `deployment_iis/venv/`
+- Installs dependencies
+- Initializes DuckDB
+- Creates IIS web.config for reverse proxy
+- Creates startup scripts (`start_backend.bat`, `install.bat`)
+
+**Use for:** Production deployment to Windows Server via IIS
+
+## Environment Configuration
 
 ### Backend (.env)
-| Variable | Required | Description |
-|----------|----------|-------------|
-| DEV_USERNAME | No | Local dev username |
-| AD_SERVER | Yes (prod) | LDAP server URL |
-| AD_DOMAIN | Yes (prod) | AD domain name |
-| AD_SERVICE_USER | Yes (prod) | Service account |
-| AD_SERVICE_PASSWORD | Yes (prod) | Service password |
-| AD_SEARCH_BASE | Yes (prod) | LDAP search base |
-| DB_PATH | No | Database file path |
-| FILES_PATH | No | Files storage path |
 
-### Frontend (.env)
-| Variable | Required | Description |
-|----------|----------|-------------|
-| VITE_API_BASE_URL | Yes | Backend API URL |
+```env
+# Development mode (local only)
+DEV_USERNAME=admin
 
-## Database Schema
+# Production mode (remove DEV_USERNAME - IIS handles auth)
+# AD_SERVER=ldaps://your-ad-server.example.com
+# AD_DOMAIN=EXAMPLE
+# AD_SERVICE_USER=service-account
+# AD_SERVICE_PASSWORD=******
+# AD_SEARCH_BASE=OU=Users,DC=example,DC=com
 
-See `db/schema.sql` for complete schema.
+# Database paths
+DB_PATH=./db/mashanet.duckdb
+FILES_PATH=./db/files
+```
 
-### Key Tables
-| Table | Purpose |
-|-------|---------|
-| auth | User authentication and roles |
-| role | Role definitions |
-| documents | Torah documents and files |
-| commander_message | Commander messages |
-| references | Asmachta (instructions) |
-| system_versions | System version history |
-| units | Organization structure |
-| assessments | Assessments and ratings |
-| updates | Updates feed |
-| domains, subjects | Categorization |
-| links | Quick links |
-| contact | Contact information |
+## API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/` | GET | Application root (serves React frontend) |
+| `/api/auth/me` | GET | Get current user info |
+| `/api/auth/roles` | GET | List available roles |
+| `/api/auth/diagnostic` | GET | Authentication diagnostics |
+| `/api/loader/{screen_id}` | GET | Load screen data |
+| `/api/search?q={term}` | GET | Hebrew fuzzy search |
+| `/api/crud/{table}` | GET | List records |
+| `/api/crud/{table}` | POST | Create record |
+| `/api/crud/{table}/{uuid}` | PATCH | Update record |
+| `/api/crud_files` | POST | Upload file |
+| `/api/crud_files/{uuid}` | GET | Download file |
+
+## Database
+
+The application uses DuckDB for database storage.
+
+- **Default Location**: `db/mashanet.duckdb`
+- **File Storage**: `db/files/`
+- **Schema**: `db/schema.sql`
+- **Seed Data**: `db/seed_data.sql`
+
+### Database Preservation
+
+- **Local deployment**: Preserves existing `db/mashanet.duckdb` and `db/files/`
+- **IIS deployment**: Preserves existing production database and files
+- Schema updates do NOT modify existing databases
+- Database changes must be managed explicitly
+
+## Development
+
+### Manual Setup
+
+```powershell
+# Backend
+cd backend
+python -m venv venv
+.\venv\Scripts\activate
+pip install fastapi uvicorn duckdb python-dotenv python-multipart rapidfuzz
+python init_db.py --admin admin
+python main.py
+
+# Frontend (build only)
+cd frontend
+npm install
+npm run build
+```
+
+### Offline Deployment
+
+For fully offline deployment:
+1. Run `generate_wheels.bat` to create Python wheels
+2. Copy the `wheels/` directory to the target machine
+3. Run `deploy_local.bat` or `deploy_iis.bat`
+4. Node.js is only required for build, not runtime
 
 ## Troubleshooting
 
 ### Backend won't start
-- Check Python version (3.10+)
+- Check Python version (3.11+)
 - Verify virtual environment activated
 - Check `.env` configuration
+- Check if port 8000 is already in use
 
-### Frontend can't connect to backend
-- Verify `VITE_API_BASE_URL` in `.env`
-- Ensure backend is running on configured port
-- Check CORS if not using IIS proxy
+### Frontend not accessible
+- Verify `frontend/dist/index.html` exists in deployment
+- Check FastAPI is serving the frontend at `/`
+- Verify browser console for errors
 
 ### Database errors
-- Delete `db/mashanet.duckdb` and reinitialize
+- Check `db/mashanet.duckdb` exists and is writable
 - Run `python init_db.py --seed` to populate data
+- Do NOT delete existing database in production
 
-### AD connection fails
-- Verify AD_SERVER format: `ldaps://server.domain.com`
-- Check service account credentials
-- Ensure network connectivity to AD server
+### IIS 404 errors
+- Ensure URL Rewrite module is installed
+- Verify `web.config` is in website root
+- Check that backend is running on port 8000
 
-## Development Notes
+## Security
 
+- Production uses IIS Windows Authentication
+- AD integration for user lookup via LDAP
+- File uploads validated and stored outside web root
+- Path traversal prevention implemented
 - Never commit `.env` files with secrets
-- Use `.env.example` as template
-- Database schema changes require migration scripts
-- Test with `--seed` data before production
 
 ## License
 

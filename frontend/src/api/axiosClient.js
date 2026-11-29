@@ -173,7 +173,9 @@ export const api = {
      * @returns {Promise<{screen: string, user: string, data: Object, lookups: Object}>}
      */
     async loadScreen(screenId, params = {}) {
-      const res = await apiClient.get(`/loader/${encodeURIComponent(screenId)}`, { params });
+      // Remove 'screen_' prefix if present (backend expects just 'home', not 'screen_home')
+      const cleanScreenId = screenId.startsWith('screen_') ? screenId.slice(7) : screenId;
+      const res = await apiClient.get(`/loader/${encodeURIComponent(cleanScreenId)}`, { params });
       return res.data;
     },
 

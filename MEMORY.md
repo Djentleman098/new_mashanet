@@ -1,21 +1,9 @@
-- [Integration Plan](INTEGRATION_PLAN.md) — Implementation plan for frontend-backend integration
-- [Integration Map](INTEGRATION_MAP.md) — Frontend to backend mapping documentation
-- [API Contract](API_CONTRACT.md) — Complete API documentation
 - [Changelog](CHANGELOG.md) — History of changes
-- [Backend Config](backend/src/config.py) — SCREEN_MAP expanded with 7 screens, added league_scores to TABLES
-- [Auth Service](backend/src/services/auth.py) — Added GET /auth/roles, GET /auth/me/full, and GET /auth/diagnostic endpoints
-- [Loader Service](backend/src/services/loader.py) — Refactored to support all 7 screens with lookups
-- [Frontend API Client](frontend/src/api/axiosClient.js) — Replaced mock adapter with real backend client
-- [Database Schema](db/schema.sql) — Added league_scores table
-- [Seed Data](db/seed_data.sql) — Development seed data for all screens
-- [Environment Configuration](frontend/.env.example) — Added VITE_API_BASE_URL
+- [Backend Config](backend/src/config.py) — Path resolution, SCREEN_MAP with 7 screens, league_scores in TABLES
+- [Auth Service](backend/src/services/auth.py) — Windows SSO, AD integration, /auth/diagnostic endpoint
+- [Loader Service](backend/src/services/loader.py) — Screen data loading with lookups for all 7 screens
 - [Search Service](backend/src/services/search.py) — Hebrew fuzzy search with relevance ranking
-- [Backend Search](backend/src/services/search.py) — Implemented normalize_hebrew(), hebrew_similarity(), tokenize_hebrew()
-- [Docker Backend](backend/Dockerfile) — FastAPI backend with Python 3.11-slim, database initialization
-- [Docker Frontend](frontend/Dockerfile) — React production build with Nginx
-- [Docker Compose](docker-compose.yml) — Backend + frontend services with persistent volumes
-- [Frontend Nginx](frontend/nginx.conf) — Nginx configuration for SPA fallback and API proxy
-- [Backend Entrypoint](backend/entrypoint.sh) — Database initialization before server startup
-- [Frontend Cleanup](frontend/BACKEND/, frontend/src/data/) — Removed legacy mock directories
-- [Backend .env](backend/.env) — Backend environment configuration
-- [Frontend .env](frontend/.env) — Frontend environment configuration
+- [Database Schema](db/schema.sql) — DuckDB schema with 24 tables
+- [Seed Data](db/seed_data.sql) — Development seed data for all screens
+- [Deploy Scripts](deploy_local.bat, deploy_iis.bat) — Automated deployment for local and IIS
+- [Frontend API Client](frontend/src/main.jsx) — React app with relative /api paths

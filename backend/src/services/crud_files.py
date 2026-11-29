@@ -28,9 +28,13 @@ def save(file):
         raise
     return name
 def parse(metadata):
+    if not metadata or metadata == '{}':
+        return {}
     try: payload = json.loads(metadata)
     except ValueError: raise HTTPException(400,'Invalid metadata JSON')
-    if not isinstance(payload,dict) or 'file_path' in payload: raise HTTPException(400,'Invalid metadata')
+    if not isinstance(payload,dict): raise HTTPException(400,'Invalid metadata')
+    # Remove file_path from payload - it will be set by the file upload
+    payload.pop('file_path', None)
     return payload
 @router.get('/{file_uuid}')
 def get_file(file_uuid: str, request: Request, download: bool=False):
@@ -41,7 +45,7 @@ def get_file(file_uuid: str, request: Request, download: bool=False):
     preview = not download and path.suffix.lower() in ('.pdf','.png','.jpg','.jpeg','.webp')
     return FileResponse(path,filename=path.name,content_disposition_type='inline' if preview else 'attachment',headers={'X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox"})
 @router.post('')
-def upload_file(request: Request, file: UploadFile=File(...), metadata: str=Form(...)):
+def upload_file(request: Request, file: UploadFile=File(...), metadata: str=Form(default='{}')):
     username = current_username(request)
     verify_permission(username,'post_file','documents')
     payload = parse(metadata)
@@ -53,7 +57,7 @@ def upload_file(request: Request, file: UploadFile=File(...), metadata: str=Form
         raise
     return {'status':'inserted','uuid':uid}
 @router.patch('/{file_uuid}')
-def update_file(file_uuid: str, request: Request, metadata: str=Form(...), file: UploadFile | None=File(None)):
+def update_file(file_uuid: str, request: Request, metadata: str=Form(default='{}'), file: UploadFile | None=File(None)):
     verify_permission(current_username(request),'patch_file','documents')
     payload = parse(metadata)
     with LOCK:

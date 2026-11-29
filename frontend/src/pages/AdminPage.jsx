@@ -383,6 +383,14 @@ export const AdminPage = () => {
   const lookupConfigs = useMemo(
     () => [
       {
+        entity: 'domains',
+        label: 'עולמות תוכן',
+        title: 'ניהול עולמות תוכן',
+        subtitle: 'עולמות התוכן הראשיים בפורטל (סדיר, מילואים, ת״ש, נפגעים, משמעת)',
+        icon: <Layers className="w-4 h-4 text-[#0f1c3c]" />,
+        columns: [{ key: 'title', label: 'שם עולם התוכן', required: true }],
+      },
+      {
         entity: 'categories',
         label: 'קטגוריות',
         title: 'ניהול קטגוריות ראשיות',
@@ -403,14 +411,6 @@ export const AdminPage = () => {
           { key: 'title', label: 'שם התחום', required: true },
           { key: 'group_title', label: 'קבוצת שיוך', required: true },
         ],
-      },
-      {
-        entity: 'domains',
-        label: 'עולמות תוכן',
-        title: 'ניהול עולמות תוכן',
-        subtitle: 'עולמות התוכן הראשיים בפורטל (סדיר, מילואים, ת״ש, נפגעים, משמעת)',
-        icon: <Layers className="w-4 h-4 text-[#0f1c3c]" />,
-        columns: [{ key: 'title', label: 'שם עולם התוכן', required: true }],
       },
       {
         entity: 'document_types',

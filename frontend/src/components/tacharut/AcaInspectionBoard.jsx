@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Award, ShieldCheck, AlertTriangle, FileCheck2, Loader2 } from 'lucide-react';
+import { Award, ShieldCheck, AlertTriangle, FileCheck2, Loader2, Download, FileText } from 'lucide-react';
 import { api } from '../../api/axiosClient';
+import { triggerDocumentDownload } from '../../utils/fileActions';
 
 const STATUS_CONFIG = {
   'ביקורת לחיוב': {
@@ -183,16 +184,26 @@ export const AcaInspectionBoard = () => {
             <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500 font-bold">
               <tr>
                 <th className="py-2 px-3 w-[112px]">סיווג</th>
-                <th className="py-2 px-3 w-[22%]">יחידה</th>
-                <th className="py-2 px-3 hidden lg:table-cell w-[20%]">שיוך פיקודי</th>
+                <th className="py-2 px-3 w-[20%]">יחידה</th>
+                <th className="py-2 px-3 hidden lg:table-cell w-[18%]">שיוך פיקודי</th>
                 <th className="py-2 px-3 hidden sm:table-cell">ממצאים עיקריים</th>
-                <th className="py-2 px-3 hidden md:table-cell w-[86px]">תאריך</th>
+                <th className="py-2 px-3 hidden md:table-cell w-[90px]">תאריך</th>
+                <th className="py-2 px-3 w-[84px] text-center">קובץ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredInspections.map((item) => {
                 const cfg = STATUS_CONFIG[item.status] || STATUS_CONFIG['ביקורת תקינה'];
                 const Icon = cfg.icon;
+                const rawDate = item.assessment_date || item.date || item.created_at;
+                const dateDisplay =
+                  rawDate && !Number.isNaN(new Date(rawDate).getTime())
+                    ? new Date(rawDate).toLocaleDateString('he-IL')
+                    : '-';
+                const unitDisplayName = item.unitName || item.unit?.unit || item.title || 'יחידה';
+                const hierarchyDisplay = item.hierarchy || item.unit?.pkd || 'כללי';
+                const findingsDisplay = item.findings || item.description || '-';
+
                 return (
                   <tr key={item.uuid} className="hover:bg-[#fbfaf6]/80 transition-colors">
                     <td className="py-2 px-3 align-middle">
@@ -205,22 +216,37 @@ export const AcaInspectionBoard = () => {
                     </td>
                     <td className="py-2 px-3 align-middle">
                       <div className="font-bold text-[#0f1c3c] leading-snug break-words">
-                        {item.unitName}
+                        {unitDisplayName}
                       </div>
                       <div className="text-[11px] text-slate-500 lg:hidden truncate mt-0.5">
-                        {item.hierarchy}
+                        {hierarchyDisplay}
                       </div>
                     </td>
                     <td className="py-2 px-3 text-slate-500 align-middle hidden lg:table-cell break-words leading-snug">
-                      {item.hierarchy}
+                      {hierarchyDisplay}
                     </td>
                     <td className="py-2 px-3 text-slate-600 align-middle hidden sm:table-cell">
-                      <div className="truncate" title={item.findings}>
-                        {item.findings}
+                      <div className="truncate" title={findingsDisplay}>
+                        {findingsDisplay}
                       </div>
                     </td>
                     <td className="py-2 px-3 font-mono tabular-nums text-slate-500 align-middle hidden md:table-cell whitespace-nowrap">
-                      {new Date(item.date).toLocaleDateString('he-IL')}
+                      {dateDisplay}
+                    </td>
+                    <td className="py-2 px-3 align-middle text-center">
+                      {item.file_path ? (
+                        <button
+                          type="button"
+                          onClick={() => triggerDocumentDownload(item, 'ביקורת אכ״א')}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] text-[11px] font-bold cursor-pointer transition-colors shadow-2xs"
+                          title="הורדת קובץ ביקורת"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>קובץ</span>
+                        </button>
+                      ) : (
+                        <span className="text-slate-300 text-xs">-</span>
+                      )}
                     </td>
                   </tr>
                 );

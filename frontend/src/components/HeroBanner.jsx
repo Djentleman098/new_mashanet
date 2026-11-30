@@ -20,9 +20,14 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
       try {
         const res = await api.loader.loadScreen('screen_home');
         if (!mounted) return;
-        const sortedLinks = [...(res.data?.links || [])].sort(
-          (a, b) => Number(a.order ?? 999) - Number(b.order ?? 999)
-        );
+        const getOrder = (item) => {
+          const val = item.order_ !== undefined && item.order_ !== null ? item.order_ : item.order;
+          const num = Number(val);
+          return Number.isFinite(num) ? num : 999;
+        };
+        const sortedLinks = [...(res.data?.links || [])]
+          .filter((l) => l.active !== false)
+          .sort((a, b) => getOrder(a) - getOrder(b));
         setPlatforms(sortedLinks);
       } catch (e) {
         console.error('Failed loading HeroBanner data', e);
@@ -285,20 +290,13 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
               {platforms.map((app) => {
                 const imgUrl = app.file_path ? api.file.getPreviewUrl(app.file_path) : '';
                 return (
-                  <button
-                    type="button"
+                  <a
                     key={app.uuid}
-                    onClick={() =>
-                      setPlatformModal({
-                        title: app.title,
-                        text:
-                          app.description ||
-                          `קישור מהיר למערכת ${app.title} ברשת הצבאית הפנימית. זמין למורשים לפי הרשאות תפקיד.`,
-                        tag: 'פלטפורמה חילית',
-                        linkUrl: app.link,
-                      })
-                    }
+                    href={app.link || '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="min-w-[120px] bg-[#0F1C3C]/75 hover:bg-[#1b2557] px-3 py-2.5 rounded-xl border border-white/10 hover:border-[#c9a24a] transition-all cursor-pointer flex flex-col items-center justify-center text-center gap-1.5 group"
+                    title={`מעבר למערכת ${app.title}`}
                   >
                     {imgUrl ? (
                       <img
@@ -314,7 +312,7 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
                     <span className="font-bold text-xs text-white group-hover:text-[#e2c27a] leading-tight whitespace-nowrap">
                       {app.title}
                     </span>
-                  </button>
+                  </a>
                 );
               })}
             </div>

@@ -24,7 +24,7 @@ for service in (auth, crud, crud_files, loader, search):
 
 @app.exception_handler(duckdb.Error)
 def db_error(request: Request, exc: duckdb.Error):
-    return JSONResponse(status_code=400, content={'detail': 'Database operation failed'})
+    return JSONResponse(status_code=400, content={'detail': f'Database operation failed: {str(exc)}'})
 
 
 @app.get('/')

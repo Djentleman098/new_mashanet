@@ -15,15 +15,15 @@ export function triggerDocumentDownload(item, fallbackCategory = 'משא״נט')
     .replace(/^_+|_+$/g, '')
     .slice(0, 60) || 'mashanet_document';
 
-  if (
-    resolvedUrl.startsWith('blob:') ||
-    filePath.startsWith('http://') ||
-    filePath.startsWith('https://')
-  ) {
+  if (filePath) {
     const rawFileName = filePath.split('/').pop();
+    const ext = rawFileName.includes('.') ? `.${rawFileName.split('.').pop()}` : '';
+    const dlName = item.technical_title || (item.title ? `${safeBaseName}${ext}` : rawFileName);
+    const downloadHref = resolvedUrl.includes('?') ? `${resolvedUrl}&download=1` : `${resolvedUrl}?download=1`;
     const link = document.createElement('a');
-    link.href = resolvedUrl || filePath;
-    link.download = rawFileName || safeBaseName;
+    link.href = downloadHref;
+    link.download = dlName;
+    link.target = '_blank';
     link.rel = 'noopener noreferrer';
     document.body.appendChild(link);
     link.click();

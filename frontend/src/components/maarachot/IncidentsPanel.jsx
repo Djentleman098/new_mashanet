@@ -249,16 +249,6 @@ export const IncidentsPanel = ({
           {filteredItems.map((item) => {
             const isDone = item.status === 'הסתיים';
             const itemType = item.reference_type_title || item.type || 'תקלה';
-            const markDoneBtn =
-              canPublish && !isDone ? (
-                <button
-                  type="button"
-                  onClick={() => handleMarkDone(item.uuid)}
-                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors whitespace-nowrap bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300"
-                >
-                  סימון כטופל
-                </button>
-              ) : null;
 
             return (
               <SlimDocumentRow
@@ -276,7 +266,7 @@ export const IncidentsPanel = ({
                 mode="incident"
                 shareUrl={buildDirectLink(item.uuid)}
                 isHighlighted={highlightedIncidentId === item.uuid}
-                actionExtra={markDoneBtn}
+                actionExtra={null}
               />
             );
           })}

@@ -21,6 +21,45 @@ export const PdfPreviewModal = ({
 }) => {
   const [zoom, setZoom] = useState(100);
   const [downloaded, setDownloaded] = useState(false);
+  const iframeRef = React.useRef(null);
+
+  const handlePrint = () => {
+    if (isPdfFile && iframeRef.current) {
+      try {
+        iframeRef.current.contentWindow?.focus();
+        iframeRef.current.contentWindow?.print();
+        return;
+      } catch (err) {
+        console.warn('Iframe print failed, falling back', err);
+      }
+    }
+
+    if (previewUrl) {
+      const printIframe = document.createElement('iframe');
+      printIframe.style.position = 'fixed';
+      printIframe.style.right = '0';
+      printIframe.style.bottom = '0';
+      printIframe.style.width = '0';
+      printIframe.style.height = '0';
+      printIframe.style.border = '0';
+      printIframe.src = previewUrl;
+      printIframe.onload = () => {
+        try {
+          printIframe.contentWindow?.focus();
+          printIframe.contentWindow?.print();
+        } catch (e) {
+          window.print();
+        }
+        setTimeout(() => {
+          if (printIframe.parentNode) printIframe.parentNode.removeChild(printIframe);
+        }, 2000);
+      };
+      document.body.appendChild(printIframe);
+      return;
+    }
+
+    window.print();
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -38,12 +77,12 @@ export const PdfPreviewModal = ({
 
   const filePath = item.file_path || '';
   const previewUrl = filePath ? api.file.getPreviewUrl(filePath) : '';
-  const isUploadedBlob = previewUrl.startsWith('blob:');
-  const isImageFile = /\.(png|jpe?g|webp|gif|svg)$/i.test(filePath);
-  const isExternalPdf =
-    isUploadedBlob ||
-    ((filePath.startsWith('http://') || filePath.startsWith('https://')) &&
-      filePath.toLowerCase().includes('.pdf'));
+  const fileExt = (filePath.split('.').pop() || '').toLowerCase();
+  const isImageFile = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(fileExt);
+  const isPdfFile = fileExt === 'pdf' || previewUrl.toLowerCase().includes('.pdf');
+  const isWordFile = ['doc', 'docx'].includes(fileExt);
+  const isPptFile = ['ppt', 'pptx'].includes(fileExt);
+  const hasRealFile = Boolean(filePath);
 
   const dateVal = item.document_date || item.version_date || item.created_at;
   const formattedDate = dateVal ? new Date(dateVal).toLocaleDateString('he-IL') : '2026';
@@ -91,7 +130,7 @@ export const PdfPreviewModal = ({
           </div>
 
           {/* Center Zoom & Page Controls */}
-          {!isExternalPdf && (
+          {!hasRealFile && (
             <div className="hidden md:flex items-center gap-2 bg-[#0f172a] border border-white/10 rounded-lg px-2.5 py-1 text-xs">
               <span className="text-slate-300 font-mono tabular-nums px-1.5">
                 2 עמודים
@@ -125,7 +164,7 @@ export const PdfPreviewModal = ({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrint}
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-slate-100 text-xs font-semibold cursor-pointer transition-colors"
               title="הדפסה"
             >
@@ -160,22 +199,72 @@ export const PdfPreviewModal = ({
 
         {/* Scrollable PDF Viewport Canvas */}
         <div className="flex-1 overflow-y-auto bg-[#525659] p-4 sm:p-8">
-          {isExternalPdf ? (
-            isImageFile ? (
-              <div className="w-full h-full min-h-[70vh] flex items-center justify-center bg-white/95 rounded-lg shadow-2xl p-4">
-                <img
-                  src={previewUrl}
-                  alt={item.title}
-                  className="max-w-full max-h-[75vh] object-contain rounded-lg"
-                />
-              </div>
-            ) : (
-              <iframe
-                src={previewUrl || filePath}
-                title={item.title}
-                className="w-full h-full min-h-[70vh] bg-white rounded-lg shadow-2xl border-0"
+          {isImageFile ? (
+            <div className="w-full h-full min-h-[70vh] flex items-center justify-center bg-white/95 rounded-lg shadow-2xl p-4">
+              <img
+                src={previewUrl}
+                alt={item.title}
+                className="max-w-full max-h-[75vh] object-contain rounded-lg"
               />
-            )
+            </div>
+          ) : isPdfFile ? (
+            <iframe
+              ref={iframeRef}
+              src={previewUrl}
+              title={item.title}
+              className="w-full h-full min-h-[70vh] bg-white rounded-lg shadow-2xl border-0"
+            />
+          ) : isWordFile ? (
+            <div className="w-full min-h-[60vh] flex flex-col items-center justify-center bg-white rounded-xl shadow-2xl p-8 text-center space-y-4 max-w-xl mx-auto my-8">
+              <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center">
+                <FileText className="w-8 h-8" />
+              </div>
+              <h2 className="text-xl font-bold text-[#0f1c3c]">{item.title}</h2>
+              <p className="text-sm text-slate-500 font-mono" dir="ltr">{fileName}</p>
+              <p className="text-xs text-slate-600 max-w-md">{item.description || 'מסמך Word לצפייה והורדה ישירה'}</p>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] font-bold text-sm cursor-pointer shadow-lg transition-all"
+              >
+                <Download className="w-4 h-4" />
+                <span>הורד / פתח קובץ Word</span>
+              </button>
+            </div>
+          ) : isPptFile ? (
+            <div className="w-full min-h-[60vh] flex flex-col items-center justify-center bg-white rounded-xl shadow-2xl p-8 text-center space-y-4 max-w-xl mx-auto my-8">
+              <div className="w-16 h-16 rounded-2xl bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center">
+                <FileText className="w-8 h-8" />
+              </div>
+              <h2 className="text-xl font-bold text-[#0f1c3c]">{item.title}</h2>
+              <p className="text-sm text-slate-500 font-mono" dir="ltr">{fileName}</p>
+              <p className="text-xs text-slate-600 max-w-md">{item.description || 'מצגת PowerPoint לצפייה והורדה ישירה'}</p>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] font-bold text-sm cursor-pointer shadow-lg transition-all"
+              >
+                <Download className="w-4 h-4" />
+                <span>הורד / פתח מצגת PowerPoint</span>
+              </button>
+            </div>
+          ) : hasRealFile ? (
+            <div className="w-full min-h-[60vh] flex flex-col items-center justify-center bg-white rounded-xl shadow-2xl p-8 text-center space-y-4 max-w-xl mx-auto my-8">
+              <div className="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-300 text-slate-700 flex items-center justify-center">
+                <FileText className="w-8 h-8" />
+              </div>
+              <h2 className="text-xl font-bold text-[#0f1c3c]">{item.title}</h2>
+              <p className="text-sm text-slate-500 font-mono" dir="ltr">{fileName}</p>
+              <p className="text-xs text-slate-600 max-w-md">{item.description}</p>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] font-bold text-sm cursor-pointer shadow-lg transition-all"
+              >
+                <Download className="w-4 h-4" />
+                <span>הורד קובץ</span>
+              </button>
+            </div>
           ) : (
             <div
               className="mx-auto space-y-6 transition-all duration-200 origin-top"

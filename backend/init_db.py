@@ -43,6 +43,18 @@ def init_database(admin_username=None, seed_data=False):
 
     print(f"All {len(expected_tables)} tables created successfully.")
 
+    # Ensure required columns exist on all tables
+    with get_db_connection() as conn:
+        for tbl in ('system_versions', 'references', 'contact'):
+            cols = {r[0] for r in conn.execute(f'describe "{tbl}"').fetchall()}
+            if tbl in ('system_versions', 'references') and 'file_path' not in cols:
+                conn.execute(f'alter table "{tbl}" add column file_path varchar')
+            if tbl == 'contact':
+                if 'category' not in cols:
+                    conn.execute('alter table "contact" add column category varchar')
+                if 'matkal_ext' not in cols:
+                    conn.execute('alter table "contact" add column matkal_ext varchar')
+
     # Initialize admin if specified or if DEV_USERNAME configured
     effective_admin = admin_username or DEV_USERNAME
     if effective_admin:

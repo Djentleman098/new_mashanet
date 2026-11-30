@@ -21,11 +21,10 @@ def get_table_columns(conn, table_name: str, write: bool = False):
     return cols
 
 
-def sync_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids):
-    """Synchronize many-to-many junction table records."""
+def insert_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids):
+    """Insert many-to-many junction table records."""
     if rel_table not in TABLES:
         return
-    conn.execute(f'delete from {quote(rel_table)} where {quote(parent_col)} = ?', [parent_id])
     if isinstance(child_ids, (list, tuple, set)):
         for cid in child_ids:
             if cid:
@@ -35,8 +34,16 @@ def sync_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids):
                 )
 
 
-def extract_and_sync_relations(conn, table_name: str, record_uuid: str, payload: dict):
-    """Extract relation fields (e.g. domain_uuids) and sync junction tables."""
+def sync_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids):
+    """Synchronize many-to-many junction table records."""
+    if rel_table not in TABLES:
+        return
+    conn.execute(f'delete from {quote(rel_table)} where {quote(parent_col)} = ?', [parent_id])
+    insert_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids)
+
+
+def extract_relations(table_name: str, payload: dict):
+    """Extract relation fields (e.g. domain_uuids) and return them."""
     relations = {}
     if table_name == 'documents':
         if 'domain_uuids' in payload:
@@ -48,9 +55,12 @@ def extract_and_sync_relations(conn, table_name: str, record_uuid: str, payload:
             relations['reference_domain'] = ('reference_uuid', 'domain_uuid', payload.pop('domain_uuids'))
         if 'subject_uuids' in payload:
             relations['reference_subject'] = ('reference_uuid', 'subject_uuid', payload.pop('subject_uuids'))
-
-    for rel_table, (parent_col, child_col, child_ids) in relations.items():
-        sync_junction(conn, rel_table, parent_col, record_uuid, child_col, child_ids)
+    elif table_name == 'system_versions':
+        if 'subject_uuids' in payload:
+            relations['system_version_subject'] = ('system_version_subject_uuid', 'subject_uuid', payload.pop('subject_uuids'))
+        if 'domain_uuids' in payload:
+            payload.pop('domain_uuids', None)
+    return relations
 
 
 def prepare_write_payload(table_name: str, cols: set, payload: dict, username: str = None):
@@ -75,7 +85,114 @@ def prepare_write_payload(table_name: str, cols: set, payload: dict, username: s
         if 'username' in cols and not clean.get('username') and username:
             clean['username'] = username
 
+    # Convert empty strings to None for UUID, date, and numeric columns to prevent DuckDB conversion error
+    for k, v in list(clean.items()):
+        if v == '':
+            if k.endswith('_uuid') or k.endswith('_date') or k in ('active_from', 'active_until', 'deleted_at', 'score', 'order', 'order_'):
+                clean[k] = None
+
     return clean
+
+
+def enrich_records(conn, table_name: str, records: list):
+    """Enrich records with relations, lookups, and human-readable metadata."""
+    if not records:
+        return records
+
+    record_map = {str(r['uuid']): r for r in records if r.get('uuid')}
+    uuids = list(record_map.keys())
+    if not uuids:
+        return records
+
+    if table_name == 'documents':
+        dt_rows = conn.execute('select uuid, title from document_types where deleted_at is null').fetchall()
+        dt_map = {str(r[0]): r[1] for r in dt_rows}
+        for r in records:
+            r['document_type_title'] = dt_map.get(str(r.get('document_type_uuid')), '')
+            r['domain_uuids'] = []
+            r['domains'] = []
+            r['subject_uuids'] = []
+            r['subjects'] = []
+
+        dd_rows = conn.execute(
+            'select dd.document_uuid, d.uuid, d.title from document_domain dd join domains d on dd.domain_uuid=d.uuid where dd.deleted_at is null and d.deleted_at is null'
+        ).fetchall()
+        for doc_id, dom_id, dom_title in dd_rows:
+            s_doc_id = str(doc_id)
+            if s_doc_id in record_map:
+                record_map[s_doc_id]['domain_uuids'].append(str(dom_id))
+                record_map[s_doc_id]['domains'].append({'uuid': str(dom_id), 'title': dom_title})
+
+        ds_rows = conn.execute(
+            'select ds.document_uuid, s.uuid, s.title from document_subject ds join subjects s on ds.subject_uuid=s.uuid where ds.deleted_at is null and s.deleted_at is null'
+        ).fetchall()
+        for doc_id, sub_id, sub_title in ds_rows:
+            s_doc_id = str(doc_id)
+            if s_doc_id in record_map:
+                record_map[s_doc_id]['subject_uuids'].append(str(sub_id))
+                record_map[s_doc_id]['subjects'].append({'uuid': str(sub_id), 'title': sub_title})
+
+    elif table_name == 'references':
+        rt_rows = conn.execute('select uuid, title from reference_types where deleted_at is null').fetchall()
+        rt_map = {str(r[0]): r[1] for r in rt_rows}
+        for r in records:
+            r['reference_type_title'] = rt_map.get(str(r.get('reference_type_uuid')), '')
+            r['domain_uuids'] = []
+            r['domains'] = []
+            r['subject_uuids'] = []
+            r['subjects'] = []
+
+        rd_rows = conn.execute(
+            'select rd.reference_uuid, d.uuid, d.title from reference_domain rd join domains d on rd.domain_uuid=d.uuid where rd.deleted_at is null and d.deleted_at is null'
+        ).fetchall()
+        for ref_id, dom_id, dom_title in rd_rows:
+            s_ref_id = str(ref_id)
+            if s_ref_id in record_map:
+                record_map[s_ref_id]['domain_uuids'].append(str(dom_id))
+                record_map[s_ref_id]['domains'].append({'uuid': str(dom_id), 'title': dom_title})
+
+        rs_rows = conn.execute(
+            'select rs.reference_uuid, s.uuid, s.title from reference_subject rs join subjects s on rs.subject_uuid=s.uuid where rs.deleted_at is null and s.deleted_at is null'
+        ).fetchall()
+        for ref_id, sub_id, sub_title in rs_rows:
+            s_ref_id = str(ref_id)
+            if s_ref_id in record_map:
+                record_map[s_ref_id]['subject_uuids'].append(str(sub_id))
+                record_map[s_ref_id]['subjects'].append({'uuid': str(sub_id), 'title': sub_title})
+
+    elif table_name == 'system_versions':
+        for r in records:
+            r['subject_uuids'] = []
+            r['subjects'] = []
+        svs_rows = conn.execute(
+            'select svs.system_version_subject_uuid, s.uuid, s.title from system_version_subject svs join subjects s on svs.subject_uuid=s.uuid where svs.deleted_at is null and s.deleted_at is null'
+        ).fetchall()
+        for sv_id, sub_id, sub_title in svs_rows:
+            s_sv_id = str(sv_id)
+            if s_sv_id in record_map:
+                record_map[s_sv_id]['subject_uuids'].append(str(sub_id))
+                record_map[s_sv_id]['subjects'].append({'uuid': str(sub_id), 'title': sub_title})
+
+    elif table_name == 'assessments':
+        units_rows = conn.execute('select uuid, pkd, ugd, htv, unit from units where deleted_at is null').fetchall()
+        units_map = {str(u[0]): {
+            'uuid': str(u[0]),
+            'pkd': u[1] or '',
+            'ugd': u[2] or '',
+            'htv': u[3] or '',
+            'unit': u[4] or ''
+        } for u in units_rows}
+        for r in records:
+            unit_info = units_map.get(str(r.get('unit_uuid')), {})
+            r['unit'] = unit_info
+            r['unitName'] = unit_info.get('unit', '')
+            r['command'] = unit_info.get('pkd', '')
+            hierarchy_parts = [p for p in (unit_info.get('pkd'), unit_info.get('ugd'), unit_info.get('htv')) if p]
+            r['hierarchy'] = ' · '.join(hierarchy_parts)
+            r['findings'] = r.get('description', '')
+            r['date'] = r.get('assessment_date') or r.get('created_at')
+
+    return records
 
 
 def db_fetch(table_name: str, filters: dict = None):
@@ -88,34 +205,53 @@ def db_fetch(table_name: str, filters: dict = None):
             q += ' and ' + quote(k) + ' = ?'
         result = conn.execute(q, list(clean_filters.values()))
         columns = [c[0] for c in result.description]
-        return [dict(zip(columns, r)) for r in result.fetchall()]
+        records = [dict(zip(columns, r)) for r in result.fetchall()]
+        return enrich_records(conn, table_name, records)
 
 
 def db_create(table_name: str, payload: dict, username: str = None):
     with get_db_connection() as conn:
         write_cols = get_table_columns(conn, table_name, write=True)
-        # Extract relation fields
         p = dict(payload)
+        relations = extract_relations(table_name, p)
         clean_payload = prepare_write_payload(table_name, write_cols, p, username=username)
         if not clean_payload:
             raise HTTPException(400, 'Empty payload')
 
         q = 'insert into ' + quote(table_name) + ' (' + ', '.join(map(quote, clean_payload)) + ') values (' + ', '.join('?' for _ in clean_payload) + ') returning uuid'
         new_uuid = conn.execute(q, list(clean_payload.values())).fetchone()[0]
-        extract_and_sync_relations(conn, table_name, new_uuid, p)
+        for rel_table, (parent_col, child_col, child_ids) in relations.items():
+            insert_junction(conn, rel_table, parent_col, new_uuid, child_col, child_ids)
         return new_uuid
 
 
 def db_update(table_name: str, record_uuid: str, payload: dict, username: str = None):
     with get_db_connection() as conn:
         write_cols = get_table_columns(conn, table_name, write=True)
+        # Verify record exists
+        exists = conn.execute(
+            f'select 1 from {quote(table_name)} where uuid = ? and deleted_at is null',
+            [record_uuid]
+        ).fetchone()
+        if not exists:
+            raise HTTPException(404, 'Record not found')
+
         p = dict(payload)
+        relations = extract_relations(table_name, p)
+
+        # 1. Clear junction rows FIRST to prevent DuckDB foreign key update collisions
+        for rel_table, (parent_col, child_col, child_ids) in relations.items():
+            conn.execute(f'delete from {quote(rel_table)} where {quote(parent_col)} = ?', [record_uuid])
+
         clean_payload = prepare_write_payload(table_name, write_cols, p, username=username)
         if clean_payload:
-            q = 'update ' + quote(table_name) + ' set ' + ', '.join(quote(k) + ' = ?' for k in clean_payload) + ', updated_at=current_timestamp where uuid=? and deleted_at is null returning uuid'
-            if not conn.execute(q, [*clean_payload.values(), record_uuid]).fetchone():
-                raise HTTPException(404, 'Record not found')
-        extract_and_sync_relations(conn, table_name, record_uuid, p)
+            q = 'update ' + quote(table_name) + ' set ' + ', '.join(quote(k) + ' = ?' for k in clean_payload) + ', updated_at=current_timestamp where uuid=?'
+            conn.execute(q, [*clean_payload.values(), record_uuid])
+
+        # 2. Insert updated junction records
+        for rel_table, (parent_col, child_col, child_ids) in relations.items():
+            insert_junction(conn, rel_table, parent_col, record_uuid, child_col, child_ids)
+
         return True
 
 
@@ -123,8 +259,16 @@ def db_delete(table_name: str, record_uuid: str):
     with get_db_connection() as conn:
         if table_name not in TABLES:
             raise HTTPException(404, 'Unknown table')
-        if not conn.execute('update ' + quote(table_name) + ' set deleted_at=current_timestamp, updated_at=current_timestamp where uuid=? and deleted_at is null returning uuid', [record_uuid]).fetchone():
+        exists = conn.execute(
+            f'select 1 from {quote(table_name)} where uuid = ? and deleted_at is null',
+            [record_uuid]
+        ).fetchone()
+        if not exists:
             raise HTTPException(404, 'Record not found')
+        conn.execute(
+            f'update {quote(table_name)} set deleted_at=current_timestamp, updated_at=current_timestamp where uuid=?',
+            [record_uuid]
+        )
         return True
 
 

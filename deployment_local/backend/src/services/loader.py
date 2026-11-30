@@ -23,8 +23,18 @@ def get_screen_data(screen_id: str, username: str):
         verify_permission(username, 'get', table)
         data[table] = db_fetch(table)
 
-    # Component-friendly aliases
-    if 'documents' in data:
+    # Component-friendly aliases & screen-specific document partitioning
+    all_docs = data.get('documents', [])
+    if clean_id == 'torah':
+        data['items'] = [d for d in all_docs if (d.get('section_key') or 'torah') == 'torah']
+    elif clean_id == 'hatmaa':
+        data['items'] = [d for d in all_docs if d.get('section_key') == 'hadracha']
+    elif clean_id == 'tachkirim':
+        tachkirim_docs = [d for d in all_docs if d.get('section_key') == 'tachkirim']
+        data['items'] = data.get('reviews', []) + tachkirim_docs
+    elif clean_id == 'maarachot':
+        data['items'] = data.get('system_versions', [])
+    elif 'documents' in data:
         data['items'] = data['documents']
     elif 'references' in data:
         data['items'] = data['references']

@@ -168,7 +168,8 @@ create table if not exists "references" (
     start_date timestamp,
     end_date timestamp,
     title varchar not null,
-    description varchar
+    description varchar,
+    file_path varchar
 );
 
 create table if not exists "reference_subject" (
@@ -196,6 +197,7 @@ create table if not exists "system_versions" (
     deleted_at timestamp,
     title varchar not null,
     description varchar,
+    file_path varchar,
     version_date timestamp
 );
 

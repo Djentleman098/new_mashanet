@@ -243,6 +243,18 @@ export const AdminPage = () => {
         columns: [
           { key: 'title', label: 'שם המסמך', required: true },
           {
+            key: 'section_key',
+            label: 'שיוך למסך',
+            type: 'select',
+            options: [
+              { value: 'torah', label: 'התורה החילית' },
+              { value: 'hadracha', label: 'הדרכה והטמעה' },
+              { value: 'tachkirim', label: 'תחקירים ולמידה' },
+            ],
+            defaultValue: 'torah',
+            required: true,
+          },
+          {
             key: 'document_type_uuid',
             label: 'סוג מסמך',
             type: 'select',
@@ -358,6 +370,7 @@ export const AdminPage = () => {
             required: true,
           },
           { key: 'assessment_date', label: 'תאריך ביקורת', type: 'date', required: true },
+          { key: 'file_path', label: 'קובץ ביקורת', type: 'file' },
           { key: 'description', label: 'ממצאים עיקריים', type: 'textarea', hideInTable: true },
         ],
       },

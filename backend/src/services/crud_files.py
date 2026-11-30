@@ -13,14 +13,25 @@ router = APIRouter(prefix='/api/crud_files', tags=['Files CRUD'])
 
 
 def record(file_uuid):
-    # Try finding by uuid
-    rows = db_fetch('documents', {'uuid': file_uuid})
-    if rows:
-        return rows[0]
+    # Only query uuid column if file_uuid is a valid UUID format
+    is_valid_uuid = False
+    try:
+        from uuid import UUID
+        UUID(file_uuid)
+        is_valid_uuid = True
+    except Exception:
+        pass
+
+    if is_valid_uuid:
+        rows = db_fetch('documents', {'uuid': file_uuid})
+        if rows:
+            return rows[0]
+
     # Try finding by file_path
     rows = db_fetch('documents', {'file_path': file_uuid})
     if rows:
         return rows[0]
+
     # If the file physically exists in FILES_PATH, allow serving it
     p = safe_path(file_uuid)
     if p.is_file():
@@ -73,12 +84,40 @@ def get_file(file_uuid: str, request: Request, download: bool = False):
     path = safe_path(r['file_path'])
     if not path.is_file():
         raise HTTPException(404, 'File not found')
-    preview = not download and path.suffix.lower() in ('.pdf', '.png', '.jpg', '.jpeg', '.webp')
+    ext = path.suffix.lower()
+    preview = not download and ext in ('.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.txt')
+    media_types = {
+        '.pdf': 'application/pdf',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.webp': 'image/webp',
+        '.gif': 'image/gif',
+        '.svg': 'image/svg+xml',
+        '.txt': 'text/plain; charset=utf-8',
+        '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        '.doc': 'application/msword',
+        '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        '.ppt': 'application/vnd.ms-powerpoint',
+        '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        '.xls': 'application/vnd.ms-excel',
+    }
+    media_type = media_types.get(ext)
+    import urllib.parse
+    raw_name = r.get('technical_title') or r.get('title') or path.name
+    if '.' in path.name and '.' not in raw_name:
+        raw_name += path.suffix
+    encoded_name = urllib.parse.quote(raw_name)
+    disposition = 'inline' if preview else 'attachment'
+    headers = {
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Disposition': f"{disposition}; filename=\"{path.name}\"; filename*=UTF-8''{encoded_name}"
+    }
     return FileResponse(
         path,
-        filename=path.name,
-        content_disposition_type='inline' if preview else 'attachment',
-        headers={'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox"}
+        media_type=media_type,
+        content_disposition_type=disposition,
+        headers=headers
     )
 
 
@@ -99,15 +138,8 @@ async def upload_file(
     target_entity = entity or payload.pop('entity', None)
     target_entity_uuid = entity_uuid or payload.pop('entity_uuid', None)
 
-    # Provide safe defaults for documents required fields
-    stem_title = Path(file.filename or 'file').stem
-    payload.setdefault('title', stem_title or 'Untitled')
-    payload.setdefault('technical_title', file.filename or name)
-    payload['file_path'] = name
-    payload['username'] = user
-
-    # If associated with another entity (e.g. links or commander_message), update its file_path
-    if target_entity and target_entity_uuid and target_entity in TABLES and target_entity != 'documents':
+    # If associated with an existing entity, update its file_path
+    if target_entity and target_entity_uuid and target_entity in TABLES:
         with get_db_connection() as conn:
             cols = {c[0] for c in conn.execute(f'describe "{target_entity}"').fetchall()}
             if 'file_path' in cols:
@@ -115,6 +147,21 @@ async def upload_file(
                     f'update "{target_entity}" set file_path = ?, updated_at = current_timestamp where uuid = ? and deleted_at is null',
                     [name, target_entity_uuid]
                 )
+        return {'status': 'inserted', 'uuid': target_entity_uuid, 'file_path': name}
+
+    # If entity is specified without entity_uuid (e.g. creating a new record in links,
+    # commander_message, or documents via GenericTableManager):
+    # Only store the file on disk and return file_path!
+    # DO NOT create a document row now, because the form submission will call api.crud.create!
+    if target_entity:
+        return {'status': 'inserted', 'uuid': None, 'file_path': name, 'original_filename': file.filename or name}
+
+    # Standalone upload with no entity specified: create document record
+    stem_title = Path(file.filename or 'file').stem
+    payload.setdefault('title', stem_title or 'Untitled')
+    payload.setdefault('technical_title', file.filename or name)
+    payload['file_path'] = name
+    payload['username'] = user
 
     try:
         uid = db_create('documents', payload)

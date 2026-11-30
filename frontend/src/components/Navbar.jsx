@@ -44,18 +44,29 @@ export const Navbar = ({
   };
 
   const navItems = [
-    { id: 'commander', view: 'koad', label: 'דבר המפקד', sectionId: 'commander' },
-    { id: 'moreshet', view: 'moreshet', label: 'מורשת', sectionId: 'moreshet' },
-    { id: 'torah', view: 'torah', label: 'תורה', sectionId: 'torah' },
-    { id: 'hadracha', view: 'hatmaa', label: 'הדרכה', sectionId: 'hadracha' },
-    { id: 'maarachot', view: 'maarachot', label: 'מערכות', sectionId: 'maarachot' },
-    { id: 'tachkirim', view: 'tachkirim', label: 'תחקירים ולמידה', sectionId: 'tachkirim' },
-    { id: 'tacharut', view: 'tacharut', label: 'ליגת המשא״ן', sectionId: 'tacharut' },
+    { id: 'commander', view: 'koad', label: 'דבר המפקד' },
+    {
+      id: 'moreshet',
+      view: 'moreshet',
+      label: 'מורשת',
+      hasDropdown: true,
+      subItems: [
+        { label: 'מורשת החיל', view: 'moreshet' },
+        { label: 'ספר המורשת החיילי', view: 'moreshet_book' },
+        { label: 'יזכור', view: 'yizkor' },
+      ],
+    },
+    { id: 'torah', view: 'torah', label: 'תורה' },
+    { id: 'hadracha', view: 'hatmaa', label: 'הדרכה' },
+    { id: 'maarachot', view: 'maarachot', label: 'מערכות' },
+    { id: 'segal', view: 'segal', label: 'סגל' },
+    { id: 'tachkirim', view: 'tachkirim', label: 'תחקירים ולמידה' },
+    { id: 'tacharut', view: 'tacharut', label: 'ליגת המשא״ן' },
   ];
 
   const handlePrimaryTabClick = (item) => {
     setHoverMenu(null);
-    onNavigate('home', item.sectionId);
+    onNavigate(item.view);
   };
 
   return (
@@ -94,16 +105,20 @@ export const Navbar = ({
       <div className="hrc-nav-links flex items-center gap-1 overflow-x-auto py-1">
         {navItems.map((item) => {
           const isActive =
-            currentView === 'home'
-              ? activeTabId === item.id
-              : currentView === item.view || (currentView === 'asmachta' && item.id === 'maarachot');
+            currentView === item.view ||
+            (item.subItems && item.subItems.some((s) => s.view === currentView)) ||
+            (currentView === 'asmachta' && item.id === 'maarachot');
           const isHovered = hoverMenu?.item?.id === item.id;
           return (
             <div
               key={item.id}
               className="relative shrink-0"
-              onMouseEnter={(e) => openHoverMenu(item, e.currentTarget)}
-              onMouseLeave={scheduleCloseHoverMenu}
+              onMouseEnter={(e) => {
+                if (item.hasDropdown) openHoverMenu(item, e.currentTarget);
+              }}
+              onMouseLeave={() => {
+                if (item.hasDropdown) scheduleCloseHoverMenu();
+              }}
             >
               <button
                 type="button"
@@ -111,22 +126,24 @@ export const Navbar = ({
                 className={`hrc-nav-tab cursor-pointer whitespace-nowrap shrink-0 ${
                   isActive ? 'is-active' : ''
                 } ${isHovered && !isActive ? 'bg-white/10 text-white' : ''}`}
-                aria-haspopup="menu"
-                aria-expanded={isHovered}
+                aria-haspopup={item.hasDropdown ? 'menu' : undefined}
+                aria-expanded={item.hasDropdown ? isHovered : undefined}
               >
                 <span>{item.label}</span>
-                <svg
-                  viewBox="0 0 24 24"
-                  className={`w-3 h-3 opacity-70 transition-transform duration-150 ${isHovered ? 'rotate-180' : ''}`}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
+                {item.hasDropdown && (
+                  <svg
+                    viewBox="0 0 24 24"
+                    className={`w-3 h-3 opacity-70 transition-transform duration-150 ${isHovered ? 'rotate-180' : ''}`}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                )}
               </button>
             </div>
           );
@@ -159,8 +176,8 @@ export const Navbar = ({
         </button>
       </div>
 
-      {/* Floating Unclipped Hover Menu (Single link to full page only) */}
-      {hoverMenu && (
+      {/* Floating Dropdown for items with sub-items (e.g. Moreshet) */}
+      {hoverMenu && hoverMenu.item?.subItems && (
         <div
           onMouseEnter={cancelCloseHoverMenu}
           onMouseLeave={scheduleCloseHoverMenu}
@@ -168,25 +185,31 @@ export const Navbar = ({
             position: 'fixed',
             top: `${hoverMenu.top}px`,
             left: `${hoverMenu.left}px`,
-            width: '204px',
+            width: '210px',
             zIndex: 9990,
           }}
           className="pt-2"
           dir="rtl"
         >
-          <div className="bg-[#0F1C3C] border border-[#c9a24a]/70 rounded-xl shadow-2xl p-1.5 text-right">
-            <button
-              type="button"
-              onClick={() => {
-                const target = hoverMenu.item;
-                setHoverMenu(null);
-                onNavigate(target.view);
-              }}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold text-white hover:bg-[#c9a24a] hover:text-[#0F1C3C] transition-colors cursor-pointer text-right"
-            >
-              <span>מעבר למסך המלא</span>
-              <span className="text-[11px]">←</span>
-            </button>
+          <div className="bg-[#0F1C3C] border border-[#c9a24a]/70 rounded-xl shadow-2xl p-1.5 text-right space-y-1">
+            {hoverMenu.item.subItems.map((sub) => (
+              <button
+                key={sub.view}
+                type="button"
+                onClick={() => {
+                  setHoverMenu(null);
+                  onNavigate(sub.view);
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer text-right ${
+                  currentView === sub.view
+                    ? 'bg-[#c9a24a] text-[#0F1C3C]'
+                    : 'text-white hover:bg-[#c9a24a] hover:text-[#0F1C3C]'
+                }`}
+              >
+                <span>{sub.label}</span>
+                <span className="text-[11px]">←</span>
+              </button>
+            ))}
           </div>
         </div>
       )}

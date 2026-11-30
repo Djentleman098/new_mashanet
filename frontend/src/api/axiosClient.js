@@ -393,9 +393,18 @@ export const api = {
      */
     getDownloadUrl(filePath) {
       if (!filePath) return '';
-      // Return the file path as-is, it will be resolved relative to API base
-      // The backend serves files at /api/crud_files/{uuid}
-      return filePath;
+      if (
+        filePath.startsWith('http://') ||
+        filePath.startsWith('https://') ||
+        filePath.startsWith('blob:')
+      ) {
+        return filePath;
+      }
+      const clean = filePath.replace(/^\/+/, '');
+      if (clean.startsWith('api/crud_files/')) {
+        return `/${clean}`;
+      }
+      return `/api/crud_files/${encodeURIComponent(clean)}`;
     },
 
     /**

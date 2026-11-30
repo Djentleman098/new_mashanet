@@ -124,7 +124,7 @@ create table if not exists "documents" (
     deleted_at timestamp,
     username varchar,
     document_type_uuid uuid references document_types(uuid),
-    technical_title varchar not null,
+    technical_title varchar default '',
     title varchar not null,
     description varchar,
     file_path varchar,

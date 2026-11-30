@@ -47,7 +47,7 @@ def get_file(file_uuid: str, request: Request, download: bool=False):
 @router.post('')
 def upload_file(request: Request, file: UploadFile=File(...), metadata: str=Form(default='{}')):
     username = current_username(request)
-    verify_permission(username,'post','documents')
+    verify_permission(username,'post_file','documents')
     payload = parse(metadata)
     name = save(file)
     payload.update(file_path=name,username=username)
@@ -58,7 +58,7 @@ def upload_file(request: Request, file: UploadFile=File(...), metadata: str=Form
     return {'status':'inserted','uuid':uid}
 @router.patch('/{file_uuid}')
 def update_file(file_uuid: str, request: Request, metadata: str=Form(default='{}'), file: UploadFile | None=File(None)):
-    verify_permission(current_username(request),'patch','documents')
+    verify_permission(current_username(request),'patch_file','documents')
     payload = parse(metadata)
     with LOCK:
         record(file_uuid)
@@ -71,6 +71,6 @@ def update_file(file_uuid: str, request: Request, metadata: str=Form(default='{}
     return {'status':'updated'}
 @router.delete('/{file_uuid}')
 def delete_file(file_uuid: str, request: Request):
-    verify_permission(current_username(request),'delete','documents')
+    verify_permission(current_username(request),'delete_file','documents')
     db_delete('documents',file_uuid)
     return {'status':'deleted'}

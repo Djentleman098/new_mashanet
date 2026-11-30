@@ -14,19 +14,29 @@ from src.config import DB_PATH
 from threading import RLock
 from contextlib import contextmanager
 
-# Ensure the database directory exists
-_db_path = Path(DB_PATH)
-_db_path.parent.mkdir(parents=True, exist_ok=True)
-
 LOCK = RLock()
 
 
 @contextmanager
 def get_db_connection():
-    """Get a database connection with automatic directory creation."""
+    """Get a database connection with automatic directory creation.
+
+    DuckDB creates the database file automatically on connect.
+    No manual file creation or PRAGMA statements needed.
+    """
     with LOCK:
+        Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
         conn = duckdb.connect(str(DB_PATH))
         try:
             yield conn
         finally:
             conn.close()
+
+
+def get_table_names():
+    """Return list of table names in the database."""
+    with get_db_connection() as conn:
+        result = conn.execute(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema='main' ORDER BY table_name"
+        ).fetchall()
+        return [row[0] for row in result]

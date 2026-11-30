@@ -12,7 +12,7 @@ create table if not exists "role" (
     created_at timestamp default current_timestamp not null,
     updated_at timestamp default current_timestamp not null,
     deleted_at timestamp,
-    role varchar not null
+    role varchar not null unique
 );
 
 create table if not exists "auth" (
@@ -21,7 +21,8 @@ create table if not exists "auth" (
     updated_at timestamp default current_timestamp not null,
     deleted_at timestamp,
     username varchar not null,
-    role_uuid uuid references role(uuid)
+    role_uuid uuid references role(uuid),
+    unique(username, role_uuid)
 );
 
 create table if not exists "links" (
@@ -32,6 +33,7 @@ create table if not exists "links" (
     title varchar not null,
     file_path varchar,
     "order" integer,
+    order_ integer,
     link varchar not null,
     description varchar,
     active boolean default true not null
@@ -79,6 +81,8 @@ create table if not exists "contact" (
     description varchar,
     phone_number varchar,
     email varchar,
+    category varchar,
+    matkal_ext varchar,
     active boolean default true not null
 );
 
@@ -125,6 +129,7 @@ create table if not exists "documents" (
     description varchar,
     file_path varchar,
     active boolean default true not null,
+    document_date timestamp,
     documnet_date timestamp
 );
 

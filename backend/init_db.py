@@ -1,5 +1,4 @@
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -9,31 +8,46 @@ script_dir = Path(__file__).resolve().parent
 if str(script_dir) not in sys.path:
     sys.path.insert(0, str(script_dir))
 
-from src.config import ROOT
-from src.db.database import get_db_connection
-
-# Use DB_DIR from environment or default to ROOT/db
-DB_DIR = Path(os.environ.get('DB_DIR', ROOT / 'db'))
+from src.config import ROOT, DB_PATH, DEV_USERNAME, TABLES
+from src.db.database import get_db_connection, get_table_names
 
 
 def init_database(admin_username=None, seed_data=False):
     """Initialize the database with schema and optional admin user."""
-    print(f"Database directory: {DB_DIR}")
     print(f"Root directory: {ROOT}")
 
+    # Get expected tables from config
+    from src.config import TABLES
+
+    # Apply schema to database (CREATE TABLE IF NOT EXISTS is idempotent)
     with get_db_connection() as conn:
-        # Run schema
-        schema_path = DB_DIR / 'schema.sql'
+        schema_path = ROOT / 'db' / 'schema.sql'
+        if not schema_path.exists():
+            schema_path = Path(DB_PATH).parent / 'schema.sql'
         if schema_path.exists():
             print(f"Loading schema from {schema_path}")
             conn.execute(schema_path.read_text(encoding='utf-8'))
         else:
-            print(f"Warning: Schema file not found at {schema_path}")
+            print(f"ERROR: Schema file not found at {schema_path}")
+            return False
 
-        # Initialize admin if specified
-        if admin_username:
-            print(f"Creating admin user: {admin_username}")
-            conn.execute('begin')
+    # Verify all tables were created
+    created_tables = set(get_table_names())
+    expected_tables = set(TABLES)
+    missing_tables = expected_tables - created_tables
+
+    if missing_tables:
+        print(f"ERROR: Schema initialization incomplete. Missing tables: {sorted(missing_tables)}")
+        print(f"       Created tables: {sorted(created_tables)}")
+        return False
+
+    print(f"All {len(expected_tables)} tables created successfully.")
+
+    # Initialize admin if specified or if DEV_USERNAME configured
+    effective_admin = admin_username or DEV_USERNAME
+    if effective_admin:
+        print(f"Creating admin user: {effective_admin}")
+        with get_db_connection() as conn:
             try:
                 for role in ('admin', 'read_only'):
                     conn.execute(
@@ -50,32 +64,67 @@ def init_database(admin_username=None, seed_data=False):
                                select 1 from auth a
                                where lower(a.username)=lower(?) and a.role_uuid=? and a.deleted_at is null
                            )""",
-                        [admin_username, admin_role_uuid[0], admin_username, admin_role_uuid[0]]
+                        [effective_admin, admin_role_uuid[0], effective_admin, admin_role_uuid[0]]
                     )
-                conn.execute('commit')
-                print(f"Admin user '{admin_username}' initialized with admin role")
+                print(f"Admin user '{effective_admin}' initialized with admin role")
             except Exception as e:
-                conn.execute('rollback')
-                raise
+                print(f"ERROR: Failed to create admin user: {e}")
+                return False
 
-    print('Database initialized successfully')
+    print('Database initialization completed successfully')
 
     # Seed development data if requested
     if seed_data:
-        seed_path = DB_DIR / 'seed_data.sql'
+        seed_path = ROOT / 'db' / 'seed_data.sql'
+        if not seed_path.exists():
+            seed_path = Path(DB_PATH).parent / 'seed_data.sql'
         if seed_path.exists():
-            print('Seeding development data...')
+            print(f'Seeding development data from {seed_path}...')
             with get_db_connection() as conn:
                 conn.execute(seed_path.read_text(encoding='utf-8'))
             print('Seed data loaded successfully')
         else:
             print('Warning: Seed file not found at', seed_path)
 
+    return True
+
+
+def validate_database():
+    """Validate that the database has all expected tables."""
+    from src.config import TABLES
+
+    db_path = Path(DB_PATH)
+
+    if not db_path.exists():
+        print(f"ERROR: Database file not found at {db_path}")
+        return False
+
+    existing_tables = set(get_table_names())
+    expected_tables = set(TABLES)
+    missing_tables = expected_tables - existing_tables
+    extra_tables = existing_tables - expected_tables
+
+    if missing_tables:
+        print(f"ERROR: Database missing {len(missing_tables)} expected tables: {sorted(missing_tables)}")
+        return False
+
+    if extra_tables:
+        print(f"WARNING: Database contains {len(extra_tables)} unexpected tables: {sorted(extra_tables)}")
+
+    print(f"Validation passed: Database has all {len(expected_tables)} expected tables.")
+    return True
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Initialize the Mashanet database')
     parser.add_argument('--admin', help='Explicitly grant initial admin role to this username')
     parser.add_argument('--seed', action='store_true', help='Also seed development data')
+    parser.add_argument('--validate', action='store_true', help='Validate existing database instead of initializing')
     args = parser.parse_args()
 
-    init_database(args.admin, args.seed)
+    if args.validate:
+        success = validate_database()
+        sys.exit(0 if success else 1)
+
+    success = init_database(args.admin, args.seed)
+    sys.exit(0 if success else 1)

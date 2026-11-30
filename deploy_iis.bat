@@ -93,6 +93,7 @@ if not exist "%FRONTEND_DIR%\dist\index.html" (
     pause
     exit /b 1
 )
+cd /d "%SCRIPT_DIR%"
 echo Frontend build successful.
 
 REM Copy frontend to deployment
@@ -114,16 +115,10 @@ if exist "%DB_DIR%\seed_data.sql" (
     copy /Y "%DB_DIR%\seed_data.sql" "%DEPLOY_DIR%\db\" >nul
 )
 
-REM Copy existing database and files (preserves production data)
-if exist "%DB_DIR%\mashanet.duckdb" (
-    copy /Y "%DB_DIR%\mashanet.duckdb" "%DEPLOY_DIR%\db\" >nul
-    echo Existing production database preserved.
+REM Preserve files directory
+if not exist "%DEPLOY_DIR%\db\files" (
+    mkdir "%DEPLOY_DIR%\db\files"
 ) else (
-    echo No existing database. Will initialize on first run.
-)
-
-if exist "%FILES_DIR%" (
-    xcopy /E /I /Y "%FILES_DIR%\*" "%DEPLOY_DIR%\db\files\" >nul
     echo Existing production files preserved.
 )
 
@@ -150,15 +145,47 @@ if exist "%WHEELS_DIR%" (
         >nul 2>&1
 )
 
-if %ERRORLEVEL% NEQ 0 (
-    echo WARNING: Some packages may not have installed.
+REM Create production .env file if it doesn't exist
+if not exist "%DEPLOY_DIR%\backend\.env" (
+    (
+    echo DEV_USERNAME=
+    echo AD_SERVER=
+    echo AD_DOMAIN=
+    echo AD_SERVICE_USER=
+    echo AD_SERVICE_PASSWORD=
+    echo AD_SEARCH_BASE=
+    echo DB_PATH=db/mashanet.duckdb
+    echo FILES_PATH=db/files
+    ) > "%DEPLOY_DIR%\backend\.env"
+    echo Created production .env configuration.
+) else (
+    echo Production .env already exists. Preserving configuration.
 )
 
 REM Initialize database
 echo.
 echo [7/10] Initializing database...
-python -I "%DEPLOY_DIR%\backend\init_db.py" >nul 2>&1
-echo Database initialized.
+set "DEPLOY_DB_FILE=%DEPLOY_DIR%\db\mashanet.duckdb"
+
+if not exist "%DEPLOY_DB_FILE%" (
+    echo Initializing production database with schema...
+    "%VENV_DIR%\Scripts\python.exe" -I "%DEPLOY_DIR%\backend\init_db.py"
+    if !ERRORLEVEL! NEQ 0 (
+        echo ERROR: Database initialization failed.
+        pause
+        exit /b 1
+    )
+    echo Database initialized successfully.
+) else (
+    echo Validating existing production database...
+    "%VENV_DIR%\Scripts\python.exe" -I "%DEPLOY_DIR%\backend\init_db.py" --validate
+    if !ERRORLEVEL! NEQ 0 (
+        echo ERROR: Database validation failed.
+        pause
+        exit /b 1
+    )
+    echo Database validation passed. Production database preserved.
+)
 
 REM Create IIS configuration
 echo.
@@ -170,21 +197,21 @@ copy /Y "%SCRIPT_DIR%IIS\web.config" "%DEPLOY_DIR%\IIS\web.config" >nul
 REM Create start script for production
 echo.
 echo [9/10] Creating startup scripts...
-echo @echo off > "%DEPLOY_DIR%\start_backend.bat"
-echoREM Start the FastAPI backend for IIS>> "%DEPLOY_DIR%\start_backend.bat"
-echo setlocal >> "%DEPLOY_DIR%\start_backend.bat"
-echo call "%~dp0venv\Scripts\activate.bat" >> "%DEPLOY_DIR%\start_backend.bat"
-echo set "DB_PATH=%DEPLOY_DIR%\db\mashanet.duckdb" >> "%DEPLOY_DIR%\start_backend.bat"
-echo set "FILES_PATH=%DEPLOY_DIR%\db\files" >> "%DEPLOY_DIR%\start_backend.bat"
-echo python -I -m uvicorn --host 127.0.0.1 --port 8000 --workers 4 main:app >> "%DEPLOY_DIR%\start_backend.bat"
-echo pause >> "%DEPLOY_DIR%\start_backend.bat"
+(
+echo @echo off
+echo cd /d "%%~dp0"
+echo call .\venv\Scripts\activate.bat
+echo python backend\main.py
+echo pause
+) > "%DEPLOY_DIR%\start_backend.bat"
 
-echo @echo off > "%DEPLOY_DIR%\install.bat"
-echoREM Install dependencies for existing deployment>> "%DEPLOY_DIR%\install.bat"
-echo setlocal >> "%DEPLOY_DIR%\install.bat"
-echo call "%~dp0venv\Scripts\activate.bat" >> "%DEPLOY_DIR%\install.bat"
-echo pip install fastapi uvicorn duckdb python-dotenv python-multipart rapidfuzz >> "%DEPLOY_DIR%\install.bat"
-echo pause >> "%DEPLOY_DIR%\install.bat"
+(
+echo @echo off
+echo cd /d "%%~dp0"
+echo call .\venv\Scripts\activate.bat
+echo pip install fastapi uvicorn duckdb python-dotenv python-multipart rapidfuzz
+echo pause
+) > "%DEPLOY_DIR%\install.bat"
 
 REM Create deployment README
 echo.

@@ -44,11 +44,13 @@ def current_username(request: Request):
 
 def roles_for(username: str):
     """Get roles for a username from the database."""
+    bare_username = username.split('\\')[-1].split('@')[0]
     with get_db_connection() as conn:
         return [r[0] for r in conn.execute(
-            'select r.role from auth a join role r on a.role_uuid=r.uuid '
-            'where lower(a.username)=lower(?) and a.deleted_at is null and r.deleted_at is null',
-            [username]
+            'select distinct r.role from auth a join role r on a.role_uuid=r.uuid '
+            'where (lower(a.username)=lower(?) or lower(a.username)=lower(?)) '
+            'and a.deleted_at is null and r.deleted_at is null',
+            [username, bare_username]
         ).fetchall()]
 
 
@@ -228,20 +230,20 @@ def get_auth_diagnostic(request: Request):
                 'dev_username_configured': bool(DEV_USERNAME),
             },
             'authorization': {
-                'user_exists': True,
-                'matched_record': True,
+                'user_exists': bool(user_roles),
+                'matched_record': bool(user_roles),
                 'internal_user_id': None,  # Would be from DB
                 'roles': user_roles,
                 'effective_permissions': effective_permissions,
                 'authorized_screens': authorized_screens,
                 'authorized_operations': ['get', 'create', 'update', 'delete'] if is_admin else
                                       (['get', 'get_file'] if is_read_only else ['get']),
-                'resolution_status': 'success',
+                'resolution_status': 'success' if user_roles else 'no_roles',
             },
             'integration': {
                 'identity_received': bool(raw_identity or dev_mode),
                 'identity_normalized': bool(normalized_username),
-                'authorization_record_found': True,
+                'authorization_record_found': bool(user_roles),
                 'using_development_mode': dev_mode,
                 'ad_retrieval_successful': bool(ad_attributes) if not dev_mode else 'not_attempted',
                 'errors': [],

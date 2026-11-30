@@ -1,6 +1,6 @@
 @echo off
 REM Deploy Local Script for Mashanet
-REM Creates a complete local deployment at deployment_local/
+REM Updates deployment at deployment_local/ while preserving data
 
 setlocal enabledelayedexpansion
 
@@ -43,27 +43,26 @@ REM Clean and create deployment directory
 echo.
 echo [2/9] Preparing deployment directory...
 
-REM Kill any existing uvicorn/python processes from this project that might be locking files
+REM Kill any existing uvicorn/python processes
 echo Killing any existing uvicorn processes...
 taskkill /F /IM python.exe /FI "MODULES eq %DEPLOY_DIR%*" 2>nul
 taskkill /F /PID (wmic process where "name='python.exe' and commandline like '%%deployment_local%%'" get processid 2>nul) 2>nul
 timeout /t 3 /nobreak >nul
 
 REM Force kill any python.exe processes from deployment_local
-powershell -Command "Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*deployment_local*' } | Stop-Process -Force" 2>nul
+powershell -Command "Get-Process python -ErrorAction SilentlyContinue ^| Where-Object { $_.Path -like '*deployment_local*' } | Stop-Process -Force" 2>nul
 timeout /t 2 /nobreak >nul
 
 if exist "%DEPLOY_DIR%" (
-    echo Removing existing deployment...
-    rmdir /s /q "%DEPLOY_DIR%"
-    timeout /t 1 /nobreak >nul
+    echo Updating existing deployment...
+) else (
+    echo Creating new deployment directory...
+    mkdir "%DEPLOY_DIR%"
+    mkdir "%DEPLOY_DIR%\frontend"
+    mkdir "%DEPLOY_DIR%\backend\src"
+    mkdir "%DEPLOY_DIR%\db"
+    mkdir "%DEPLOY_DIR%\db\files"
 )
-echo Creating deployment directory...
-mkdir "%DEPLOY_DIR%"
-mkdir "%DEPLOY_DIR%\frontend"
-mkdir "%DEPLOY_DIR%\backend\src"
-mkdir "%DEPLOY_DIR%\db"
-mkdir "%DEPLOY_DIR%\db\files"
 
 REM Build frontend
 echo.
@@ -96,6 +95,7 @@ if not exist "%FRONTEND_DIR%\dist\index.html" (
     pause
     exit /b 1
 )
+cd /d "%SCRIPT_DIR%"
 echo Frontend build successful.
 
 REM Copy frontend to deployment
@@ -110,7 +110,6 @@ echo [5/9] Copying backend source...
 xcopy /E /I /Y "%BACKEND_DIR%\src\" "%DEPLOY_DIR%\backend\src\" >nul
 copy /Y "%BACKEND_DIR%\main.py" "%DEPLOY_DIR%\backend\" >nul
 copy /Y "%BACKEND_DIR%\init_db.py" "%DEPLOY_DIR%\backend\" >nul
-copy /Y "%BACKEND_DIR%\.env" "%DEPLOY_DIR%\backend\.env" >nul 2>nul
 
 REM Copy database schema
 copy /Y "%DB_DIR%\schema.sql" "%DEPLOY_DIR%\db\" >nul
@@ -118,17 +117,14 @@ if exist "%DB_DIR%\seed_data.sql" (
     copy /Y "%DB_DIR%\seed_data.sql" "%DEPLOY_DIR%\db\" >nul
 )
 
-REM Copy existing database and files (preserves data)
-if exist "%DB_DIR%\mashanet.duckdb" (
-    copy /Y "%DB_DIR%\mashanet.duckdb" "%DEPLOY_DIR%\db\" >nul
-    echo Existing database preserved.
+REM Preserve files directory
+if not exist "%DEPLOY_DIR%\db\files" (
+    mkdir "%DEPLOY_DIR%\db\files"
+    if exist "%FILES_DIR%" (
+        xcopy /E /I /Y "%FILES_DIR%\*" "%DEPLOY_DIR%\db\files\" >nul
+    )
 ) else (
-    echo No existing database. Will initialize on first run.
-)
-
-if exist "%FILES_DIR%" (
-    xcopy /E /I /Y "%FILES_DIR%\*" "%DEPLOY_DIR%\db\files\" >nul
-    echo Existing files preserved.
+    echo Existing uploaded files preserved.
 )
 
 REM Setup Python environment
@@ -147,53 +143,75 @@ if exist "%WHEELS_DIR%" (
     echo Installing from local wheels...
     "%VENV_DIR%\Scripts\python.exe" -m pip install --no-index --find-links="%WHEELS_DIR%" ^
         fastapi uvicorn duckdb ldap3 python-dotenv python-multipart rapidfuzz ^
-        >nul 2>&1
+        2>&1
 ) else (
     echo Installing from PyPI...
     "%VENV_DIR%\Scripts\python.exe" -m pip install fastapi uvicorn duckdb ldap3 python-dotenv python-multipart rapidfuzz ^
-        >nul 2>&1
+        2>&1
 )
 
 if %ERRORLEVEL% NEQ 0 (
     echo WARNING: Some packages may not have installed.
-)
-
-REM Initialize database if it doesn't exist
-echo.
-echo [7/9] Initializing database...
-if not exist "%DEPLOY_DIR%\db\mashanet.duckdb" (
-    if exist "%DEPLOY_DIR%\db\schema.sql" (
-        "%VENV_DIR%\Scripts\python.exe" -I "%DEPLOY_DIR%\backend\init_db.py" --admin admin >nul 2>&1
-        echo Database initialized with admin user.
-    ) else (
-        echo WARNING: Schema file not found.
-    )
-) else (
-    echo Database already exists. Preserving data.
+    pause
 )
 
 REM Copy IIS config
 echo.
-echo [8/9] Copying IIS configuration...
+echo [7/9] Copying IIS configuration...
 if exist "%SCRIPT_DIR%IIS\web.config" (
     copy /Y "%SCRIPT_DIR%IIS\web.config" "%DEPLOY_DIR%\web.config" >nul
     mkdir "%DEPLOY_DIR%\IIS"
     copy /Y "%SCRIPT_DIR%IIS\web.config" "%DEPLOY_DIR%\IIS\web.config" >nul
 )
 
-REM Copy .env.example
+REM Create .env file if it doesn't exist
 echo.
-echo [9/9] Creating configuration...
-echo DEV_USERNAME=admin > "%DEPLOY_DIR%\backend\.env"
-echo AD_SERVER= >> "%DEPLOY_DIR%\backend\.env"
-echo AD_DOMAIN= >> "%DEPLOY_DIR%\backend\.env"
-echo AD_SERVICE_USER= >> "%DEPLOY_DIR%\backend\.env"
-echo AD_SERVICE_PASSWORD= >> "%DEPLOY_DIR%\backend\.env"
-echo AD_SEARCH_BASE= >> "%DEPLOY_DIR%\backend\.env"
-echo DB_PATH=%DEPLOY_DIR%\db\mashanet.duckdb >> "%DEPLOY_DIR%\backend\.env"
-echo FILES_PATH=%DEPLOY_DIR%\db\files >> "%DEPLOY_DIR%\backend\.env"
+echo [8/9] Creating configuration...
+if not exist "%DEPLOY_DIR%\backend\.env" (
+    (
+    echo DEV_USERNAME=admin
+    echo AD_SERVER=
+    echo AD_DOMAIN=
+    echo AD_SERVICE_USER=
+    echo AD_SERVICE_PASSWORD=
+    echo AD_SEARCH_BASE=
+    echo DB_PATH=db/mashanet.duckdb
+    echo FILES_PATH=db/files
+    ) > "%DEPLOY_DIR%\backend\.env"
+    echo Created new .env file with default settings.
+) else (
+    echo .env file already exists. Preserving existing settings.
+)
 
-REM Create start.bat in deployment folder for quick startup
+REM Initialize database if not present or validate if exists
+echo.
+echo [9/9] Initializing database...
+set "DEPLOY_DB_FILE=%DEPLOY_DIR%\db\mashanet.duckdb"
+
+if not exist "%DEPLOY_DB_FILE%" (
+    echo Creating fresh database with all tables from schema.sql...
+    "%VENV_DIR%\Scripts\python.exe" -I "%DEPLOY_DIR%\backend\init_db.py" --admin admin --seed
+    if !ERRORLEVEL! NEQ 0 (
+        echo ERROR: Database initialization failed. Deployment incomplete.
+        pause
+        exit /b 1
+    )
+    echo Database initialized successfully.
+) else (
+    echo Validating existing database...
+    "%VENV_DIR%\Scripts\python.exe" -I "%DEPLOY_DIR%\backend\init_db.py" --validate
+    if !ERRORLEVEL! NEQ 0 (
+        echo.
+        echo ERROR: Database validation failed. The database is incomplete or corrupted.
+        pause
+        exit /b 1
+    )
+    echo Database validation passed. Existing database preserved.
+)
+    echo Database validation passed. Skipping initialization.
+)
+
+REM Create start.bat
 echo.
 echo Creating start.bat in deployment folder...
 echo @echo off > "%DEPLOY_DIR%\start.bat"
@@ -208,7 +226,7 @@ echo ========================================
 echo  Deployment Complete
 echo ========================================
 echo.
-echo Deployment created at: %DEPLOY_DIR%
+echo Deployment located at: %DEPLOY_DIR%
 echo.
 echo To start the application:
 echo   cd %DEPLOY_DIR%
@@ -217,7 +235,7 @@ echo   python backend\main.py
 echo.
 echo Or simply run:
 echo   cd %DEPLOY_DIR%
-echo   .\venv\Scripts\activate.bat && python backend\main.py
+echo   .\venv\Scripts\activate.bat ^&^& python backend\main.py
 echo.
 echo Or use the quick start script:
 echo   cd %DEPLOY_DIR%
@@ -225,7 +243,7 @@ echo   start.bat
 echo.
 echo Application will be available at: http://localhost:8000
 echo.
-echo NOTE: If you encounter file locking issues, run this first:
-echo   powershell -Command "Get-Process python -ErrorAction SilentlyContinue ^| Where-Object { $_.Path -like '*deployment_local*' } ^| Stop-Process -Force"
+echo NOTE: If you encounter file locking issues, stop the backend first (Ctrl+C),
+echo   then run: powershell -Command "Get-Process python -ErrorAction SilentlyContinue ^| Where-Object { $_.Path -like '*deployment_local*' } ^| Stop-Process -Force"
 echo.
 pause

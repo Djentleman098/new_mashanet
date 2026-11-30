@@ -12,15 +12,39 @@ def get_screen_data(screen_id: str, username: str):
     Load all data for a screen with lookups.
     Returns data for all tables in SCREEN_MAP[screen_id] plus derived lookups.
     """
-    if screen_id not in SCREEN_MAP:
+    clean_id = screen_id[7:] if screen_id.startswith('screen_') else screen_id
+    if clean_id not in SCREEN_MAP:
         raise HTTPException(404, 'Screen not defined in config')
 
     data = {}
     lookups = {}
 
-    for table in SCREEN_MAP[screen_id]:
+    for table in SCREEN_MAP[clean_id]:
         verify_permission(username, 'get', table)
         data[table] = db_fetch(table)
+
+    # Component-friendly aliases
+    if 'documents' in data:
+        data['items'] = data['documents']
+    elif 'references' in data:
+        data['items'] = data['references']
+    elif 'system_versions' in data:
+        data['items'] = data['system_versions']
+    elif 'assessments' in data:
+        data['items'] = data['assessments']
+    elif 'reviews' in data:
+        data['items'] = data['reviews']
+
+    if 'contact' in data:
+        data['contacts'] = data['contact']
+    if 'assessments' in data:
+        data['aca_inspections'] = data['assessments']
+    if 'league_scores' in data:
+        data['league_tree'] = data['league_scores']
+
+    if 'commander_message' in data and isinstance(data['commander_message'], list):
+        data['commander_messages'] = list(data['commander_message'])
+        data['commander_message'] = data['commander_message'][0] if data['commander_message'] else None
 
     # Build lookup tables for common references
     if 'categories' in data:
@@ -40,11 +64,12 @@ def get_screen_data(screen_id: str, username: str):
 
     if 'units' in data:
         lookups['units'] = data['units']
+        lookups['commands'] = [{'uuid': u['uuid'], 'title': u['pkd']} for u in data['units'] if u.get('pkd')]
 
     if 'links' in data:
         lookups['links'] = [{'uuid': r['uuid'], 'title': r['title']} for r in data['links']]
 
-    return {'screen': screen_id, 'user': username, 'data': data, 'lookups': lookups}
+    return {'screen': clean_id, 'user': username, 'data': data, 'lookups': lookups}
 
 
 @router.get('/{screen_id}')

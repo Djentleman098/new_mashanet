@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import HTTPException
@@ -14,7 +15,7 @@ if str(_backend_dir) not in sys.path:
 
 from src.services import auth, crud, crud_files, loader, search
 
-app = FastAPI(title='משאנט')
+app = FastAPI(title='משא"נט')
 
 # Include all service routers
 for service in (auth, crud, crud_files, loader, search):
@@ -36,7 +37,7 @@ async def root(request: Request):
         index_path = static_path / 'index.html'
         if index_path.exists():
             return HTMLResponse(content=index_path.read_text(encoding='utf-8'))
-    return {'message': 'ברוכים הבאים למשאנט'}
+    return {'message': 'ברוכים הבאים למשא"נט'}
 
 
 def get_static_files_path():
@@ -67,22 +68,16 @@ def get_frontend_directory():
     return None
 
 
-# Mount static files at the root level (for React to serve assets)
-# This allows /static/assets/file.js to be served correctly
-try:
-    frontend_dir = get_frontend_directory()
-    if frontend_dir:
-        # Mount at / to serve index.html and static assets
-        app.mount(
-            '',
-            StaticFiles(directory=frontend_dir, html=True),
-            name='frontend'
-        )
-        print(f'Frontend files mounted from: {frontend_dir}')
-    else:
-        print('Warning: Frontend directory not found.')
-except Exception as e:
-    print(f'Warning: Could not mount frontend: {e}')
+# Mount static asset directories
+frontend_path = get_static_files_path()
+if frontend_path:
+    for folder in ('assets', 'css', 'fonts', 'img'):
+        folder_path = frontend_path / folder
+        if folder_path.is_dir():
+            app.mount(f'/{folder}', StaticFiles(directory=str(folder_path)), name=folder)
+    print(f'Static asset directories mounted from: {frontend_path}')
+else:
+    print('Warning: Frontend directory not found.')
 
 
 @app.get('/api/{full_path:path}', include_in_schema=False)
@@ -104,15 +99,32 @@ async def serve_react_app(request: Request, full_path: str):
     if full_path.startswith('api/'):
         raise HTTPException(status_code=404, detail='API endpoint not found')
 
-    # Serve index.html for SPA routing
+    # Check for direct static file
     static_path = get_static_files_path()
     if static_path:
+        if full_path:
+            target_file = static_path / full_path
+            if target_file.is_file():
+                return FileResponse(target_file)
+
         index_path = static_path / 'index.html'
-        if index_path.exists():
+        if index_path.is_file():
             return HTMLResponse(content=index_path.read_text(encoding='utf-8'))
 
-    # If no index.html, return 404
     raise HTTPException(status_code=404, detail='Page not found')
+
+
+# CORS middleware - must be added AFTER all route definitions
+# This allows the React frontend to communicate with the backend API
+# In development, allows all origins (typically localhost:3000)
+# In production with IIS, restrict to the IIS site origin
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allow all origins for development
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 if __name__ == '__main__':

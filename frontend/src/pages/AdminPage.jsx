@@ -157,7 +157,7 @@ export const AdminPage = () => {
             accept: 'image/*',
           },
           {
-            key: 'order',
+            key: 'order_',
             label: 'מיקום',
             type: 'number',
             min: 1,

@@ -57,13 +57,20 @@ if not defined PYTHON_EXE (
     if exist ".\wheels" (
         echo Installing from local offline wheels...
         "!PYTHON_EXE!" -m pip install --no-index --find-links=.\wheels fastapi uvicorn duckdb ldap3 python-dotenv python-multipart rapidfuzz
+        if !ERRORLEVEL! NEQ 0 (
+            echo Offline wheel mismatch detected. Attempting online package install fallback...
+            "!PYTHON_EXE!" -m pip install fastapi uvicorn duckdb ldap3 python-dotenv python-multipart rapidfuzz
+        )
     ) else (
         echo Installing from package index...
         "!PYTHON_EXE!" -m pip install fastapi uvicorn duckdb ldap3 python-dotenv python-multipart rapidfuzz
     )
 
     if !ERRORLEVEL! NEQ 0 (
+        echo.
         echo ERROR: Dependency installation failed.
+        echo Please ensure an internet connection is available or matching wheels are present.
+        echo.
         pause
         exit /b 1
     )

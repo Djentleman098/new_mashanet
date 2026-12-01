@@ -141,6 +141,8 @@ REM Check for wheels
 set "WHEELS_DIR=%SCRIPT_DIR%wheels"
 if exist "%WHEELS_DIR%" (
     echo Installing from local wheels...
+    if not exist "%DEPLOY_DIR%\wheels" mkdir "%DEPLOY_DIR%\wheels"
+    xcopy /E /I /Y "%WHEELS_DIR%\*" "%DEPLOY_DIR%\wheels\" >nul
     "%VENV_DIR%\Scripts\python.exe" -m pip install --no-index --find-links="%WHEELS_DIR%" ^
         fastapi uvicorn duckdb ldap3 python-dotenv python-multipart rapidfuzz ^
         2>&1
@@ -208,17 +210,24 @@ if not exist "%DEPLOY_DB_FILE%" (
     )
     echo Database validation passed. Existing database preserved.
 )
-    echo Database validation passed. Skipping initialization.
-)
 
 REM Create start.bat
 echo.
-echo Creating start.bat in deployment folder...
-echo @echo off > "%DEPLOY_DIR%\start.bat"
-echo cd /d "%%~dp0" >> "%DEPLOY_DIR%\start.bat"
-echo call .\venv\Scripts\activate.bat >> "%DEPLOY_DIR%\start.bat"
-echo python backend\main.py >> "%DEPLOY_DIR%\start.bat"
-echo pause >> "%DEPLOY_DIR%\start.bat"
+echo Copying start.bat to deployment folder...
+if exist "%SCRIPT_DIR%scripts\start.bat" (
+    copy /Y "%SCRIPT_DIR%scripts\start.bat" "%DEPLOY_DIR%\start.bat" >nul
+) else (
+    (
+    echo @echo off
+    echo cd /d "%%~dp0"
+    echo if exist ".\venv\Scripts\python.exe" (
+    echo     .\venv\Scripts\python.exe backend\main.py
+    echo ^) else (
+    echo     python backend\main.py
+    echo ^)
+    echo pause
+    ) > "%DEPLOY_DIR%\start.bat"
+)
 
 REM Display deployment summary
 echo.

@@ -136,13 +136,15 @@ REM Check for wheels
 set "WHEELS_DIR=%SCRIPT_DIR%wheels"
 if exist "%WHEELS_DIR%" (
     echo Installing from local wheels...
+    if not exist "%DEPLOY_DIR%\wheels" mkdir "%DEPLOY_DIR%\wheels"
+    xcopy /E /I /Y "%WHEELS_DIR%\*" "%DEPLOY_DIR%\wheels\" >nul
     pip install --no-index --find-links="%WHEELS_DIR%" ^
         fastapi uvicorn duckdb ldap3 python-dotenv python-multipart rapidfuzz ^
-        >nul 2>&1
+        2>&1
 ) else (
     echo Installing from PyPI...
     pip install fastapi uvicorn duckdb ldap3 python-dotenv python-multipart rapidfuzz ^
-        >nul 2>&1
+        2>&1
 )
 
 REM Create production .env file if it doesn't exist

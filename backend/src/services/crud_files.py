@@ -137,6 +137,8 @@ async def upload_file(
 
     target_entity = entity or payload.pop('entity', None)
     target_entity_uuid = entity_uuid or payload.pop('entity_uuid', None)
+    if target_entity in ('documents_torah', 'documents_hadracha', 'documents_segal', 'documents_tachkirim'):
+        target_entity = 'documents'
 
     # If associated with an existing entity, update its file_path
     if target_entity and target_entity_uuid and target_entity in TABLES:
@@ -186,6 +188,8 @@ def update_file(
     payload = parse(metadata)
     target_entity = entity or payload.pop('entity', None)
     target_entity_uuid = entity_uuid or payload.pop('entity_uuid', None)
+    if target_entity in ('documents_torah', 'documents_hadracha', 'documents_segal', 'documents_tachkirim'):
+        target_entity = 'documents'
 
     with LOCK:
         r = record(file_uuid)

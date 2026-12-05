@@ -5,6 +5,17 @@ from src.config import TABLES
 
 router = APIRouter(prefix='/api/crud', tags=['Table CRUD'])
 
+DOCUMENT_VIRTUAL_TABLES = {
+    'documents_torah': 'torah',
+    'documents_hadracha': 'hadracha',
+    'documents_segal': 'segal',
+    'documents_tachkirim': 'tachkirim',
+}
+
+
+def resolve_real_table(table_name: str) -> str:
+    return 'documents' if table_name in DOCUMENT_VIRTUAL_TABLES else table_name
+
 
 def quote(s):
     return '"' + s.replace('"', '""') + '"'
@@ -12,9 +23,10 @@ def quote(s):
 
 def get_table_columns(conn, table_name: str, write: bool = False):
     """Get valid columns for a table."""
-    if table_name not in TABLES:
+    real_table = resolve_real_table(table_name)
+    if real_table not in TABLES:
         raise HTTPException(404, 'Unknown table')
-    describe_result = conn.execute('describe ' + quote(table_name)).fetchall()
+    describe_result = conn.execute('describe ' + quote(real_table)).fetchall()
     cols = {r[0] for r in describe_result}
     if write:
         cols -= {'uuid', 'created_at', 'updated_at', 'deleted_at'}
@@ -44,18 +56,19 @@ def sync_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids):
 
 def extract_relations(table_name: str, payload: dict):
     """Extract relation fields (e.g. domain_uuids) and return them."""
+    real_table = resolve_real_table(table_name)
     relations = {}
-    if table_name == 'documents':
+    if real_table == 'documents':
         if 'domain_uuids' in payload:
             relations['document_domain'] = ('document_uuid', 'domain_uuid', payload.pop('domain_uuids'))
         if 'subject_uuids' in payload:
             relations['document_subject'] = ('document_uuid', 'subject_uuid', payload.pop('subject_uuids'))
-    elif table_name == 'references':
+    elif real_table == 'references':
         if 'domain_uuids' in payload:
             relations['reference_domain'] = ('reference_uuid', 'domain_uuid', payload.pop('domain_uuids'))
         if 'subject_uuids' in payload:
             relations['reference_subject'] = ('reference_uuid', 'subject_uuid', payload.pop('subject_uuids'))
-    elif table_name == 'system_versions':
+    elif real_table == 'system_versions':
         if 'subject_uuids' in payload:
             relations['system_version_subject'] = ('system_version_subject_uuid', 'subject_uuid', payload.pop('subject_uuids'))
         if 'domain_uuids' in payload:
@@ -65,6 +78,7 @@ def extract_relations(table_name: str, payload: dict):
 
 def prepare_write_payload(table_name: str, cols: set, payload: dict, username: str = None):
     """Clean and map payload fields to valid table columns."""
+    real_table = resolve_real_table(table_name)
     clean = {}
     for k, v in payload.items():
         if k in cols:
@@ -75,9 +89,13 @@ def prepare_write_payload(table_name: str, cols: set, payload: dict, username: s
             clean['order_'] = v
 
     # Table-specific requirements and column syncing
-    if table_name == 'documents':
-        if not clean.get('technical_title'):
-            clean['technical_title'] = clean.get('file_path') or clean.get('title') or 'document'
+    if real_table == 'documents':
+        sec = payload.get('section_key') or DOCUMENT_VIRTUAL_TABLES.get(table_name) or 'torah'
+        orig_tt = payload.get('technical_title') or payload.get('file_path') or payload.get('title') or ''
+        if orig_tt.startswith('sec:'):
+            _, _, orig_tt = orig_tt[4:].partition('|')
+        clean['technical_title'] = f"sec:{sec}|{orig_tt}"
+
         if 'document_date' in clean and 'documnet_date' in cols and 'documnet_date' not in clean:
             clean['documnet_date'] = clean['document_date']
         elif 'documnet_date' in clean and 'document_date' in cols and 'document_date' not in clean:
@@ -110,7 +128,13 @@ def auto_notify_content_creation(conn, table_name: str, item_uuid, payload: dict
         section_key = 'commander'
         target_view = 'koad'
     elif table_name == 'documents':
-        sec = payload.get('section_key') or 'torah'
+        sec = payload.get('section_key')
+        if not sec and 'technical_title' in payload:
+            tt = str(payload['technical_title'])
+            if tt.startswith('sec:'):
+                sec = tt[4:].split('|')[0]
+        sec = sec or 'torah'
+
         if sec == 'torah':
             update_title = f"מסמך תורה חדש: {title}"
             section_key = 'torah'
@@ -163,7 +187,8 @@ def enrich_records(conn, table_name: str, records: list):
     if not uuids:
         return records
 
-    if table_name == 'documents':
+    real_table = resolve_real_table(table_name)
+    if real_table == 'documents':
         dt_rows = conn.execute('select uuid, title from document_types where deleted_at is null').fetchall()
         dt_map = {str(r[0]): r[1] for r in dt_rows}
         for r in records:
@@ -172,6 +197,17 @@ def enrich_records(conn, table_name: str, records: list):
             r['domains'] = []
             r['subject_uuids'] = []
             r['subjects'] = []
+
+            # Parse section_key from technical_title
+            tt = str(r.get('technical_title') or '')
+            if tt.startswith('sec:'):
+                sec, _, orig = tt[4:].partition('|')
+                r['section_key'] = sec
+                r['technical_title'] = orig or r.get('title') or ''
+            elif tt in ('torah', 'hadracha', 'segal', 'tachkirim'):
+                r['section_key'] = tt
+            else:
+                r['section_key'] = 'torah'
 
         dd_rows = conn.execute(
             'select dd.document_uuid, d.uuid, d.title from document_domain dd join domains d on dd.domain_uuid=d.uuid where dd.deleted_at is null and d.deleted_at is null'
@@ -256,35 +292,44 @@ def enrich_records(conn, table_name: str, records: list):
 
 def db_fetch(table_name: str, filters: dict = None):
     filters = filters or {}
+    real_table = resolve_real_table(table_name)
+    section_filter = DOCUMENT_VIRTUAL_TABLES.get(table_name)
     with get_db_connection() as conn:
-        cols = get_table_columns(conn, table_name, write=False)
+        cols = get_table_columns(conn, real_table, write=False)
         clean_filters = {k: v for k, v in filters.items() if k in cols}
-        q = 'select * from ' + quote(table_name) + ' where deleted_at is null'
+        q = 'select * from ' + quote(real_table) + ' where deleted_at is null'
         for k in clean_filters:
             q += ' and ' + quote(k) + ' = ?'
         result = conn.execute(q, list(clean_filters.values()))
         columns = [c[0] for c in result.description]
         records = [dict(zip(columns, r)) for r in result.fetchall()]
-        return enrich_records(conn, table_name, records)
+        enriched = enrich_records(conn, real_table, records)
+        if section_filter:
+            enriched = [r for r in enriched if (r.get('section_key') or 'torah') == section_filter]
+        return enriched
 
 
 def db_create(table_name: str, payload: dict, username: str = None):
+    real_table = resolve_real_table(table_name)
+    p = dict(payload)
+    if table_name in DOCUMENT_VIRTUAL_TABLES:
+        p['section_key'] = DOCUMENT_VIRTUAL_TABLES[table_name]
+
     with get_db_connection() as conn:
-        write_cols = get_table_columns(conn, table_name, write=True)
-        p = dict(payload)
-        relations = extract_relations(table_name, p)
+        write_cols = get_table_columns(conn, real_table, write=True)
+        relations = extract_relations(real_table, p)
         clean_payload = prepare_write_payload(table_name, write_cols, p, username=username)
         if not clean_payload:
             raise HTTPException(400, 'Empty payload')
 
-        q = 'insert into ' + quote(table_name) + ' (' + ', '.join(map(quote, clean_payload)) + ') values (' + ', '.join('?' for _ in clean_payload) + ') returning uuid'
+        q = 'insert into ' + quote(real_table) + ' (' + ', '.join(map(quote, clean_payload)) + ') values (' + ', '.join('?' for _ in clean_payload) + ') returning uuid'
         new_uuid = conn.execute(q, list(clean_payload.values())).fetchone()[0]
         for rel_table, (parent_col, child_col, child_ids) in relations.items():
             insert_junction(conn, rel_table, parent_col, new_uuid, child_col, child_ids)
 
         # Trigger automatic update generation for relevant tables
         try:
-            auto_notify_content_creation(conn, table_name, new_uuid, clean_payload, username)
+            auto_notify_content_creation(conn, real_table, new_uuid, clean_payload, username)
         except Exception:
             pass
 
@@ -292,18 +337,22 @@ def db_create(table_name: str, payload: dict, username: str = None):
 
 
 def db_update(table_name: str, record_uuid: str, payload: dict, username: str = None):
+    real_table = resolve_real_table(table_name)
+    p = dict(payload)
+    if table_name in DOCUMENT_VIRTUAL_TABLES:
+        p['section_key'] = DOCUMENT_VIRTUAL_TABLES[table_name]
+
     with get_db_connection() as conn:
-        write_cols = get_table_columns(conn, table_name, write=True)
+        write_cols = get_table_columns(conn, real_table, write=True)
         # Verify record exists
         exists = conn.execute(
-            f'select 1 from {quote(table_name)} where uuid = ? and deleted_at is null',
+            f'select 1 from {quote(real_table)} where uuid = ? and deleted_at is null',
             [record_uuid]
         ).fetchone()
         if not exists:
             raise HTTPException(404, 'Record not found')
 
-        p = dict(payload)
-        relations = extract_relations(table_name, p)
+        relations = extract_relations(real_table, p)
 
         # 1. Clear junction rows FIRST to prevent DuckDB foreign key update collisions
         for rel_table, (parent_col, child_col, child_ids) in relations.items():
@@ -311,7 +360,7 @@ def db_update(table_name: str, record_uuid: str, payload: dict, username: str = 
 
         clean_payload = prepare_write_payload(table_name, write_cols, p, username=username)
         if clean_payload:
-            q = 'update ' + quote(table_name) + ' set ' + ', '.join(quote(k) + ' = ?' for k in clean_payload) + ', updated_at=current_timestamp where uuid=?'
+            q = 'update ' + quote(real_table) + ' set ' + ', '.join(quote(k) + ' = ?' for k in clean_payload) + ', updated_at=current_timestamp where uuid=?'
             conn.execute(q, [*clean_payload.values(), record_uuid])
 
         # 2. Insert updated junction records
@@ -322,24 +371,26 @@ def db_update(table_name: str, record_uuid: str, payload: dict, username: str = 
 
 
 def db_delete(table_name: str, record_uuid: str):
+    real_table = resolve_real_table(table_name)
     with get_db_connection() as conn:
-        if table_name not in TABLES:
+        if real_table not in TABLES:
             raise HTTPException(404, 'Unknown table')
         exists = conn.execute(
-            f'select 1 from {quote(table_name)} where uuid = ? and deleted_at is null',
+            f'select 1 from {quote(real_table)} where uuid = ? and deleted_at is null',
             [record_uuid]
         ).fetchone()
         if not exists:
             raise HTTPException(404, 'Record not found')
         conn.execute(
-            f'update {quote(table_name)} set deleted_at=current_timestamp, updated_at=current_timestamp where uuid=?',
+            f'update {quote(real_table)} set deleted_at=current_timestamp, updated_at=current_timestamp where uuid=?',
             [record_uuid]
         )
         return True
 
 
 def authorize(request, action, table):
-    verify_permission(current_username(request), action, table)
+    real_table = resolve_real_table(table)
+    verify_permission(current_username(request), action, real_table)
 
 
 @router.get('/{table_name}')
@@ -350,7 +401,8 @@ def get_records(table_name: str, request: Request):
 
 @router.post('/{table_name}/sync')
 def sync_relation_records(table_name: str, payload: dict, request: Request):
-    authorize(request, 'post', table_name)
+    real_table = resolve_real_table(table_name)
+    authorize(request, 'post', real_table)
     parent_key = payload.get('parentKey')
     parent_uuid = payload.get('parentUuid')
     target_key = payload.get('targetKey')
@@ -358,7 +410,7 @@ def sync_relation_records(table_name: str, payload: dict, request: Request):
     if not parent_key or not parent_uuid or not target_key:
         raise HTTPException(400, 'Missing sync parameters')
     with get_db_connection() as conn:
-        sync_junction(conn, table_name, parent_key, parent_uuid, target_key, target_uuids or [])
+        sync_junction(conn, real_table, parent_key, parent_uuid, target_key, target_uuids or [])
     return {'status': 'synced'}
 
 

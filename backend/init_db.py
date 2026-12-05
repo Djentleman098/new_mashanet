@@ -102,7 +102,7 @@ def init_database(admin_username=None, seed_data=False):
 
 
 def validate_database():
-    """Validate that the database has all expected tables."""
+    """Validate that the database has all expected tables, creating missing ones non-destructively."""
     from src.config import TABLES
 
     db_path = Path(DB_PATH)
@@ -110,6 +110,14 @@ def validate_database():
     if not db_path.exists():
         print(f"ERROR: Database file not found at {db_path}")
         return False
+
+    # Apply schema to ensure any newly added tables exist (non-destructive)
+    with get_db_connection() as conn:
+        schema_path = ROOT / 'db' / 'schema.sql'
+        if not schema_path.exists():
+            schema_path = Path(DB_PATH).parent / 'schema.sql'
+        if schema_path.exists():
+            conn.execute(schema_path.read_text(encoding='utf-8'))
 
     existing_tables = set(get_table_names())
     expected_tables = set(TABLES)

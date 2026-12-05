@@ -74,7 +74,14 @@ def get_screen_data(screen_id: str, username: str):
 
     if 'units' in data:
         lookups['units'] = data['units']
-        lookups['commands'] = [{'uuid': u['uuid'], 'title': u['pkd']} for u in data['units'] if u.get('pkd')]
+        seen_commands = set()
+        commands_list = []
+        for u in data['units']:
+            pkd = u.get('pkd')
+            if pkd and pkd not in seen_commands:
+                seen_commands.add(pkd)
+                commands_list.append({'uuid': u.get('uuid'), 'title': pkd})
+        lookups['commands'] = commands_list
 
     if 'links' in data:
         lookups['links'] = [{'uuid': r['uuid'], 'title': r['title']} for r in data['links']]

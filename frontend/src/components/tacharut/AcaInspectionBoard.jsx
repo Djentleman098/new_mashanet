@@ -62,17 +62,29 @@ export const AcaInspectionBoard = () => {
   }, [inspections]);
 
   const commands = useMemo(() => {
-    const merged = [
-      ...lookupCommands,
-      ...inspections.map((i) => i.command).filter((c) => c && c !== 'לא משויך'),
-    ];
+    const fromLookups = (lookupCommands || []).map((c) =>
+      typeof c === 'object' && c !== null ? c.title || c.pkd || '' : c
+    );
+    const fromInspections = (inspections || []).map((i) =>
+      typeof i.command === 'object' && i.command !== null
+        ? i.command.title || i.command.pkd || ''
+        : i.command || i.unit?.pkd || ''
+    );
+    const merged = [...fromLookups, ...fromInspections]
+      .filter((c) => typeof c === 'string' && c.trim() !== '' && c !== 'לא משויך');
     return [...new Set(merged)];
   }, [lookupCommands, inspections]);
 
   const filteredInspections = useMemo(() => {
     return inspections.filter((item) => {
       if (selectedStatus !== 'all' && item.status !== selectedStatus) return false;
-      if (selectedCommand !== 'all' && item.command !== selectedCommand) return false;
+      if (selectedCommand !== 'all') {
+        const itemCmd =
+          typeof item.command === 'object' && item.command !== null
+            ? item.command.title || item.command.pkd || ''
+            : item.command || item.unit?.pkd || '';
+        if (itemCmd !== selectedCommand) return false;
+      }
       return true;
     });
   }, [inspections, selectedStatus, selectedCommand]);
@@ -168,11 +180,14 @@ export const AcaInspectionBoard = () => {
             className="aca-command-select bg-white border border-slate-300 focus:border-[#c9a24a] rounded-lg text-xs font-bold text-[#0f1c3c] outline-none cursor-pointer"
           >
             <option value="all">כל הפיקודים</option>
-            {commands.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
+            {commands.map((c) => {
+              const cmdName = typeof c === 'object' && c !== null ? c.title || c.name || '' : String(c);
+              return (
+                <option key={cmdName} value={cmdName}>
+                  {cmdName}
+                </option>
+              );
+            })}
           </select>
         </div>
       </div>
@@ -200,9 +215,26 @@ export const AcaInspectionBoard = () => {
                   rawDate && !Number.isNaN(new Date(rawDate).getTime())
                     ? new Date(rawDate).toLocaleDateString('he-IL')
                     : '-';
-                const unitDisplayName = item.unitName || item.unit?.unit || item.title || 'יחידה';
-                const hierarchyDisplay = item.hierarchy || item.unit?.pkd || 'כללי';
-                const findingsDisplay = item.findings || item.description || '-';
+                const unitDisplayName =
+                  typeof item.unitName === 'string' && item.unitName
+                    ? item.unitName
+                    : typeof item.unit?.unit === 'string' && item.unit.unit
+                    ? item.unit.unit
+                    : typeof item.title === 'string' && item.title
+                    ? item.title
+                    : 'יחידה';
+                const hierarchyDisplay =
+                  typeof item.hierarchy === 'string' && item.hierarchy
+                    ? item.hierarchy
+                    : typeof item.unit?.pkd === 'string' && item.unit.pkd
+                    ? item.unit.pkd
+                    : 'כללי';
+                const findingsDisplay =
+                  typeof item.findings === 'string' && item.findings
+                    ? item.findings
+                    : typeof item.description === 'string' && item.description
+                    ? item.description
+                    : '-';
 
                 return (
                   <tr key={item.uuid} className="hover:bg-[#fbfaf6]/80 transition-colors">

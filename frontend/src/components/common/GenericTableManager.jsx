@@ -602,7 +602,13 @@ export const GenericTableManager = ({
 
     if (col.type === 'select' && col.options) {
       const matched = col.options.find((o) => o.value === rawVal);
-      return <span className="font-semibold text-[#0f1c3c]">{matched?.label || rawVal || '-'}</span>;
+      const displayVal =
+        matched?.label ||
+        (typeof rawVal === 'object' && rawVal !== null
+          ? rawVal.title || rawVal.unit || rawVal.label || ''
+          : rawVal) ||
+        '-';
+      return <span className="font-semibold text-[#0f1c3c]">{displayVal}</span>;
     }
 
     if (col.type === 'multiselect' && col.options) {
@@ -702,9 +708,18 @@ export const GenericTableManager = ({
       );
     }
 
+    let fallbackText = '-';
+    if (rawVal !== null && rawVal !== undefined && rawVal !== '') {
+      if (typeof rawVal === 'object') {
+        fallbackText = rawVal.title || rawVal.unit || rawVal.name || rawVal.label || JSON.stringify(rawVal);
+      } else {
+        fallbackText = String(rawVal);
+      }
+    }
+
     return (
       <span className="line-clamp-2 max-w-[260px] text-slate-800">
-        {rawVal !== null && rawVal !== undefined && rawVal !== '' ? rawVal : '-'}
+        {fallbackText}
       </span>
     );
   };

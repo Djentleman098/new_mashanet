@@ -53,7 +53,7 @@ export const SegalPage = () => {
       {/* כותרת ראשית ללא שורת חיפוש בהתאם לדרישה */}
       <PageHeroHeader
         title="סגל חיל משאבי האנוש"
-        subtitle="פורטל סגל המשא״ן: דש״בים, תמונת מצב חילית, פקודות ונהלי סגל מחייבים."
+        subtitle='דש"בים, פקודות ותהליכים'
         visual={segalVisual}
         extraClassName="mb-6"
       />
@@ -92,7 +92,7 @@ export const SegalPage = () => {
             }`}
           >
             <FileText className="w-4 h-4" />
-            <span>פקודות והנחיות סגל</span>
+            <span>פקודות והנחיות</span>
           </button>
         </div>
 
@@ -108,7 +108,6 @@ export const SegalPage = () => {
             <div className="lg:col-span-4 bg-white border border-slate-200/90 rounded-2xl p-3 shadow-xs space-y-2">
               <div className="p-2 border-b border-slate-100 flex items-center justify-between">
                 <span className="text-xs font-bold text-[#0f1c3c]">לוחות וגאנטים ({dashboards.length})</span>
-                <Sparkles className="w-3.5 h-3.5 text-[#c9a24a]" />
               </div>
               <div className="space-y-1.5 max-h-[640px] overflow-y-auto pl-1">
                 {dashboards.map((dash) => {
@@ -152,10 +151,6 @@ export const SegalPage = () => {
                 <>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
                     <div>
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#8c6b1f] mb-1">
-                        <Award className="w-4 h-4" />
-                        <span>לוח גאנט משא״ן פעיל</span>
-                      </div>
                       <h2 className="text-xl font-black text-[#0f1c3c] font-serif">
                         {selectedDashboard.title}
                       </h2>
@@ -217,12 +212,8 @@ export const SegalPage = () => {
           <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
             <div className="p-4 sm:px-6 border-b border-slate-200 bg-gradient-to-l from-[#fbfaf6] to-white flex items-center justify-between">
               <div>
-                <div className="flex items-center gap-2 text-xs font-bold text-[#8c6b1f] mb-0.5">
-                  <FileText className="w-4 h-4" />
-                  <span>ספריית פקודות סגל מחייבות</span>
-                </div>
                 <h3 className="text-lg font-black text-[#0f1c3c] font-serif">
-                  פקודות והנחיות סגל רשמיות
+                  פקודות והנחיות סגל
                 </h3>
               </div>
               <span className="text-xs font-bold text-[#0f1c3c] bg-[#e2c27a]/20 border border-[#c9a24a]/40 px-3 py-1 rounded-full">

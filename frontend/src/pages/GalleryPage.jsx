@@ -151,7 +151,7 @@ export const GalleryPage = () => {
                   {/* Caption Info */}
                   <div className="p-3.5 flex flex-col justify-between flex-1 gap-1.5">
                     <h3 className="font-bold text-xs sm:text-sm text-[#0f1c3c] font-serif line-clamp-1 group-hover:text-[#8c6b1f] transition-colors">
-                      {img.title || 'רגע משא״ני'}
+                      {img.title || ''}
                     </h3>
                     {img.description && (
                       <p className="text-[11.5px] text-slate-500 line-clamp-2 leading-relaxed">
@@ -189,7 +189,7 @@ export const GalleryPage = () => {
                   {subjectsMap[activeModalImage.gallery_subject_uuid] || 'גלריה'}
                 </span>
                 <h3 className="font-bold text-sm sm:text-base font-serif text-[#e2c27a]">
-                  {activeModalImage.title || 'תמונת גלריה'}
+                  {activeModalImage.title || ''}
                 </h3>
               </div>
               <button

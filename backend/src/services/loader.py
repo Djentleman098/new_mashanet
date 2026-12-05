@@ -32,6 +32,18 @@ def get_screen_data(screen_id: str, username: str):
     elif clean_id == 'tachkirim':
         tachkirim_docs = [d for d in all_docs if d.get('section_key') == 'tachkirim']
         data['items'] = data.get('reviews', []) + tachkirim_docs
+    elif clean_id == 'segal':
+        segal_docs = [d for d in all_docs if d.get('section_key') == 'segal']
+        data['military_commands'] = segal_docs
+        data['dashboards'] = data.get('segal_dashboards', [])
+        data['items'] = segal_docs
+    elif clean_id == 'gallery':
+        data['images'] = data.get('gallery_images', [])
+        data['subjects'] = data.get('gallery_subjects', [])
+        data['items'] = data.get('gallery_images', [])
+    elif clean_id == 'moreshet':
+        data['articles'] = data.get('moreshet_articles', [])
+        data['items'] = data.get('moreshet_articles', [])
     elif clean_id == 'maarachot':
         data['items'] = data.get('system_versions', [])
     elif 'documents' in data:
@@ -51,6 +63,8 @@ def get_screen_data(screen_id: str, username: str):
         data['aca_inspections'] = data['assessments']
     if 'league_scores' in data:
         data['league_tree'] = data['league_scores']
+    if 'gallery_subjects' in data:
+        lookups['gallery_subjects'] = [{'uuid': r['uuid'], 'title': r['title']} for r in data['gallery_subjects']]
 
     if 'commander_message' in data and isinstance(data['commander_message'], list):
         data['commander_messages'] = list(data['commander_message'])

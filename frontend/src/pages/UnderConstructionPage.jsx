@@ -38,10 +38,6 @@ export const UnderConstructionPage = ({
         <div className="bg-[#fbfaf6] border border-slate-200 rounded-2xl p-4 sm:p-5 text-right mb-8 flex items-start gap-3.5 text-xs text-slate-700 leading-relaxed">
           <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
           <div>
-            <div className="font-bold text-[#0f1c3c] mb-0.5">פיתוח מערכתי מבוקר</div>
-            <div>
-              המערך הטכנולוגי של חיל משאבי האנוש פועל להשלמת המודול בהתאם לסטנדרטים המבצעיים ולדרישות האבטחה.
-            </div>
           </div>
         </div>
 

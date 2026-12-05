@@ -69,6 +69,9 @@ SCREEN_MAP = {
     'hatmaa': ['documents', 'domains', 'subjects', 'document_types', 'categories', 'references'],
     'contact': ['contact'],
     'tacharut': ['assessments', 'units', 'league_scores'],
+    'segal': ['segal_dashboards', 'documents', 'domains', 'subjects', 'document_types', 'categories'],
+    'gallery': ['gallery_images', 'gallery_subjects'],
+    'moreshet': ['moreshet_articles', 'categories', 'subjects'],
 }
 
 # List of all tables in the database
@@ -77,5 +80,6 @@ TABLES = (
     'commander_message', 'domains', 'document_types', 'documents', 'document_subject',
     'document_domain', 'reference_types', 'references', 'reference_subject',
     'reference_domain', 'system_versions', 'system_version_subject', 'system_version_document',
-    'units', 'assessments', 'reviews', 'league_scores'
+    'units', 'assessments', 'reviews', 'league_scores',
+    'segal_dashboards', 'gallery_subjects', 'gallery_images', 'moreshet_articles'
 )

@@ -78,11 +78,17 @@ create table if not exists "contact" (
     updated_at timestamp default current_timestamp not null,
     deleted_at timestamp,
     title varchar not null,
+    subtitle varchar,
     description varchar,
     phone_number varchar,
     email varchar,
     category varchar,
     matkal_ext varchar,
+    icon varchar,
+    clickable boolean default false not null,
+    link_url varchar,
+    "order" integer,
+    order_ integer,
     active boolean default true not null
 );
 
@@ -269,4 +275,64 @@ create table if not exists "league_scores" (
     unit varchar not null,
     score_date timestamp not null,
     score decimal(5,1) not null
+);
+
+-- New tables for Segal, Gallery, and Moreshet
+create table if not exists "segal_dashboards" (
+    uuid uuid primary key default gen_random_uuid(),
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null,
+    deleted_at timestamp,
+    title varchar not null,
+    description varchar,
+    file_path varchar,
+    "order" integer,
+    order_ integer,
+    active boolean default true not null
+);
+
+create table if not exists "gallery_subjects" (
+    uuid uuid primary key default gen_random_uuid(),
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null,
+    deleted_at timestamp,
+    title varchar not null,
+    group_title varchar
+);
+
+create table if not exists "gallery_images" (
+    uuid uuid primary key default gen_random_uuid(),
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null,
+    deleted_at timestamp,
+    title varchar,
+    description varchar,
+    file_path varchar not null,
+    gallery_subject_uuid uuid references gallery_subjects(uuid),
+    "order" integer,
+    order_ integer,
+    active boolean default true not null
+);
+
+create table if not exists "moreshet_articles" (
+    uuid uuid primary key default gen_random_uuid(),
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null,
+    deleted_at timestamp,
+    title varchar not null,
+    kicker varchar,
+    period varchar,
+    period_label varchar,
+    date varchar,
+    deck varchar,
+    image varchar,
+    file_path varchar,
+    image_caption varchar,
+    description varchar,
+    full_content text,
+    author varchar,
+    read_time varchar,
+    "order" integer,
+    order_ integer,
+    active boolean default true not null
 );

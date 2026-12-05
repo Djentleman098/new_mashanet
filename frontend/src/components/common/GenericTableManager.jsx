@@ -187,6 +187,14 @@ export const GenericTableManager = ({
     unit: 'hours',
   });
 
+  // העלאת תמונות במסה עבור גלריית תמונות
+  const [isBatchAdding, setIsBatchAdding] = useState(false);
+  const [batchFiles, setBatchFiles] = useState([]);
+  const [batchDescription, setBatchDescription] = useState('');
+  const [batchSubjectUuid, setBatchSubjectUuid] = useState('');
+  const [batchUploading, setBatchUploading] = useState(false);
+  const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0 });
+
   const visibleColumns = useMemo(
     () => columns.filter((c) => !c.hideInTable),
     [columns]
@@ -195,6 +203,11 @@ export const GenericTableManager = ({
   // איפוס מצבים בעת מעבר בין טבלאות שונות
   useEffect(() => {
     setIsAdding(false);
+    setIsBatchAdding(false);
+    setBatchFiles([]);
+    setBatchDescription('');
+    setBatchSubjectUuid('');
+    setBatchUploading(false);
     setEditingUuid(null);
     setConfirmDeleteUuid(null);
     setSearchTerm('');
@@ -337,6 +350,51 @@ export const GenericTableManager = ({
       onItemChanged?.();
     } catch (err) {
       setErrorMsg(err?.message || 'שגיאה במחיקת הרשומה');
+    }
+  };
+
+  // העלאת תמונות מרובות במסה (Batch Upload) עבור גלריית תמונות
+  const handleBatchUpload = async (e) => {
+    e.preventDefault();
+    if (batchFiles.length === 0) {
+      setErrorMsg('יש לבחור לפחות קובץ תמונה אחד להעלאה');
+      return;
+    }
+    if (!batchSubjectUuid) {
+      setErrorMsg('יש לבחור נושא חובה לתמונות');
+      return;
+    }
+
+    setBatchUploading(true);
+    setErrorMsg(null);
+    setBatchProgress({ current: 0, total: batchFiles.length });
+
+    try {
+      for (let i = 0; i < batchFiles.length; i++) {
+        const file = batchFiles[i];
+        const uploaded = await api.file.upload(file, { entity });
+        const cleanTitle = file.name.replace(/\.[^/.]+$/, '');
+        await api.crud.create(entity, {
+          title: cleanTitle,
+          description: batchDescription.trim(),
+          gallery_subject_uuid: batchSubjectUuid,
+          file_path: uploaded.file_path,
+          active: true,
+          order_: i + 1,
+        });
+        setBatchProgress({ current: i + 1, total: batchFiles.length });
+      }
+
+      setIsBatchAdding(false);
+      setBatchFiles([]);
+      setBatchDescription('');
+      setBatchSubjectUuid('');
+      await fetchItems();
+      onItemChanged?.();
+    } catch (err) {
+      setErrorMsg(err?.message || 'שגיאה בהעלאת התמונות במסה');
+    } finally {
+      setBatchUploading(false);
     }
   };
 
@@ -759,6 +817,20 @@ export const GenericTableManager = ({
             />
           </div>
 
+          {entity === 'gallery_images' && canAdd && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsAdding(false);
+                setIsBatchAdding(!isBatchAdding);
+              }}
+              className="text-xs font-bold text-[#0f1c3c] bg-[#e2c27a] hover:bg-[#c9a24a] border border-[#c9a24a] px-3.5 py-1.5 rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{isBatchAdding ? 'סגירת העלאה במסה' : 'העלאת תמונות במסה'}</span>
+            </button>
+          )}
+
           {canAdd && (
             <button
               type="button"
@@ -768,6 +840,7 @@ export const GenericTableManager = ({
                 setUploadedFileMetaByKey({});
                 setDurationHelperState({ amount: '', unit: 'hours' });
                 setNewFormData(buildInitialFormData(columns));
+                setIsBatchAdding(false);
                 setIsAdding(!isAdding);
               }}
               className="text-xs font-bold text-[#e2c27a] bg-[#0f1c3c] hover:bg-[#1b2557] border border-[#c9a24a]/60 px-3.5 py-1.5 rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
@@ -790,6 +863,105 @@ export const GenericTableManager = ({
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
+      )}
+
+      {/* טופס העלאת תמונות במסה (Batch Upload) לגלריה */}
+      {isBatchAdding && (
+        <form
+          onSubmit={handleBatchUpload}
+          className="p-4 bg-gradient-to-r from-amber-50/40 via-white to-white border-2 border-[#c9a24a] rounded-xl space-y-3.5 text-xs shadow-xs"
+        >
+          <div className="font-bold text-sm text-[#0f1c3c] border-b border-amber-200/80 pb-2 flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <Upload className="w-4 h-4 text-[#8c6b1f]" />
+              <span>העלאת תמונות במסה לגלריה (Batch Upload)</span>
+            </span>
+            <span className="text-[11px] text-slate-500 font-normal">
+              הזן נושא חובה ותיאור משותף שיוחלו על כל התמונות שייבחרו
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                נושא התמונות <span className="text-red-500">*</span>
+              </label>
+              <select
+                required
+                value={batchSubjectUuid}
+                onChange={(e) => setBatchSubjectUuid(e.target.value)}
+                className="w-full bg-[#F8FAFC] border border-slate-300 rounded-lg p-2 outline-none font-semibold text-xs focus:border-[#c9a24a]"
+              >
+                <option value="">-- בחר נושא חובה לתמונות --</option>
+                {columns.find((c) => c.key === 'gallery_subject_uuid')?.options?.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                תיאור משותף לכל התמונות (לא חובה)
+              </label>
+              <input
+                type="text"
+                placeholder="לדוגמה: יום כשירות חילי במתקן אדם 2026..."
+                value={batchDescription}
+                onChange={(e) => setBatchDescription(e.target.value)}
+                className="w-full bg-[#F8FAFC] border border-slate-300 rounded-lg p-2 outline-none text-xs focus:border-[#c9a24a]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                בחירת תמונות להעלאה (ניתן לבחור מספר תמונות) <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="file"
+                required
+                multiple
+                accept="image/*"
+                onChange={(e) => setBatchFiles(Array.from(e.target.files || []))}
+                className="w-full bg-[#F8FAFC] border border-slate-300 rounded-lg p-1.5 text-xs outline-none cursor-pointer"
+              />
+              {batchFiles.length > 0 && (
+                <span className="text-[11px] font-bold text-emerald-700 mt-1 block">
+                  ✓ נבחרו {batchFiles.length} תמונות להעלאה
+                </span>
+              )}
+            </div>
+          </div>
+
+          {batchUploading && (
+            <div className="flex items-center gap-2 text-xs font-bold text-[#0f1c3c] bg-amber-50 p-2.5 rounded-lg border border-amber-200">
+              <Loader2 className="w-4 h-4 animate-spin text-[#c9a24a]" />
+              <span>מעלה תמונה {batchProgress.current} מתוך {batchProgress.total}...</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              disabled={batchUploading}
+              onClick={() => {
+                setIsBatchAdding(false);
+                setBatchFiles([]);
+              }}
+              className="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold cursor-pointer"
+            >
+              ביטול
+            </button>
+            <button
+              type="submit"
+              disabled={batchUploading || batchFiles.length === 0 || !batchSubjectUuid}
+              className="px-4 py-1.5 rounded-xl bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] font-bold border border-[#c9a24a]/50 cursor-pointer disabled:opacity-50"
+            >
+              {batchUploading ? 'מעלה במסה...' : `העלה ${batchFiles.length} תמונות`}
+            </button>
+          </div>
+        </form>
       )}
 
       {/* טופס הוספה */}

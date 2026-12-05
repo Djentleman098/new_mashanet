@@ -104,6 +104,14 @@ echo [4/9] Copying frontend build...
 xcopy /E /I /Y "%FRONTEND_DIR%\dist\*" "%DEPLOY_DIR%\frontend\" >nul
 echo Copied frontend files to %DEPLOY_DIR%\frontend
 
+REM Ensure dedicated heritage assets folder exists and is preserved
+if not exist "%DEPLOY_DIR%\frontend\assets\moreshet" (
+    mkdir "%DEPLOY_DIR%\frontend\assets\moreshet"
+)
+if exist "%FRONTEND_DIR%\public\assets\moreshet" (
+    xcopy /E /I /Y /D "%FRONTEND_DIR%\public\assets\moreshet\*" "%DEPLOY_DIR%\frontend\assets\moreshet\" >nul
+)
+
 REM Copy backend source
 echo.
 echo [5/9] Copying backend source...

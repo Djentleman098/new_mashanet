@@ -39,50 +39,11 @@ export const Footer = ({ onNavigate }) => {
             </button>
           </div>
 
-          {/* Quick Nav Links Strip */}
-          <div className="flex items-center justify-center gap-4 flex-wrap my-6 text-xs text-slate-300 font-semibold">
-            <button onClick={() => onNavigate('home', 'commander')} className="hover:text-[#e2c27a] cursor-pointer">
-              דבר המפקד
-            </button>
-            <span className="text-slate-600">•</span>
-            <button onClick={() => onNavigate('home', 'moreshet')} className="hover:text-[#e2c27a] cursor-pointer">
-              מורשת
-            </button>
-            <span className="text-slate-600">•</span>
-            <button onClick={() => onNavigate('home', 'torah')} className="hover:text-[#e2c27a] cursor-pointer">
-              תורה
-            </button>
-            <span className="text-slate-600">•</span>
-            <button onClick={() => onNavigate('home', 'hadracha')} className="hover:text-[#e2c27a] cursor-pointer">
-              הדרכה
-            </button>
-            <span className="text-slate-600">•</span>
-            <button onClick={() => onNavigate('home', 'maarachot')} className="hover:text-[#e2c27a] cursor-pointer">
-              מערכות
-            </button>
-            <span className="text-slate-600">•</span>
-            <button onClick={() => onNavigate('home', 'tachkirim')} className="hover:text-[#e2c27a] cursor-pointer">
-              תחקירים ולמידה
-            </button>
-            <span className="text-slate-600">•</span>
-            <button onClick={() => onNavigate('home', 'tacharut')} className="hover:text-[#e2c27a] cursor-pointer">
-              ליגת המשא״ן
-            </button>
-            <span className="text-slate-600">•</span>
-            <button onClick={() => onNavigate('contact')} className="hover:text-[#e2c27a] cursor-pointer">
-              צור קשר
-            </button>
-            <span className="text-slate-600">•</span>
-            <button onClick={() => onNavigate('admin')} className="text-[#e2c27a] hover:underline cursor-pointer">
-              מנהלן מערכת
-            </button>
-          </div>
-
           <div className="hft2-line" />
 
           <div className="hft2-bot">
-            <span>חיל משאבי האנוש · צה״ל</span>
-            <span>משא״נט · 2026</span>
+            <span>חיל משאבי האנוש · אכ"א</span>
+            <span>משא״נט · 2027</span>
           </div>
         </div>
       </div>

@@ -18,10 +18,15 @@ import { TachkirimPage } from './pages/TachkirimPage';
 import { KoadPage } from './pages/KoadPage';
 import { HatmaaPage } from './pages/HatmaaPage';
 import { MoreshetPage } from './pages/MoreshetPage';
+import { MoreshetBookPage } from './pages/MoreshetBookPage';
+import { YizkorPage } from './pages/YizkorPage';
+import { SegalPage } from './pages/SegalPage';
+import { GalleryPage } from './pages/GalleryPage';
 import { TacharutPage } from './pages/TacharutPage';
 import { ContactPage } from './pages/ContactPage';
 import { AdminPage } from './pages/AdminPage';
 import { UnderConstructionPage } from './pages/UnderConstructionPage';
+import { FloatingUpdatesBell } from './components/home/FloatingUpdatesBell';
 
 const VIEW_TO_CONTEXT = {
   koad: 'commander',
@@ -151,42 +156,10 @@ export default function App() {
               {currentView === 'koad' && <KoadPage />}
               {currentView === 'hatmaa' && <HatmaaPage />}
               {currentView === 'moreshet' && <MoreshetPage />}
-              {currentView === 'moreshet_book' && (
-                <UnderConstructionPage
-                  title="ספר המורשת החיילי"
-                  subtitle="ספר המורשת הדיגיטלי של חיל משאבי האנוש נמצא בשלבי עריכה, הפקה והזנת פרקים היסטוריים."
-                  badge="ספר מורשת"
-                  icon={BookOpen}
-                  onGoHome={() => handleNavigate('home')}
-                />
-              )}
-              {currentView === 'yizkor' && (
-                <UnderConstructionPage
-                  title="יזכור — חיל משאבי האנוש"
-                  subtitle="עמוד הזיכרון, ההנצחה וסיפורי הגבורה של נופלי וחללי חיל משאבי האנוש נמצא בהקמה."
-                  badge="הנצחה וזיכרון"
-                  icon={Flame}
-                  onGoHome={() => handleNavigate('home')}
-                />
-              )}
-              {currentView === 'segal' && (
-                <UnderConstructionPage
-                  title="סגל חיל משאבי האנוש"
-                  subtitle="פורטל סגל המשא״ן, מסלולי פיתוח, מודל קידום, קצונה והכשרות מקצועיות נמצא בשלבי בנייה."
-                  badge="פורטל סגל"
-                  icon={Users}
-                  onGoHome={() => handleNavigate('home')}
-                />
-              )}
-              {currentView === 'gallery' && (
-                <UnderConstructionPage
-                  title="גלריית התמונות וההווי החיילי"
-                  subtitle="גלריית תמונות מהטקסים, אירועי ההוקרה, ימי הכשירות ורגעי השדה של חיל משאבי האנוש."
-                  badge="גלריית החיל"
-                  icon={Images}
-                  onGoHome={() => handleNavigate('home')}
-                />
-              )}
+              {currentView === 'moreshet_book' && <MoreshetBookPage />}
+              {currentView === 'yizkor' && <YizkorPage />}
+              {currentView === 'segal' && <SegalPage />}
+              {currentView === 'gallery' && <GalleryPage />}
               {currentView === 'tacharut' && <TacharutPage />}
               {currentView === 'contact' && <ContactPage />}
             </div>
@@ -196,6 +169,9 @@ export default function App() {
 
       {/* פוטר המערכת האותנטי */}
       <Footer onNavigate={handleNavigate} />
+
+      {/* אייקון התראות מקפץ וצף בפינה התחתונה במסך הבית בלבד */}
+      {currentView === 'home' && <FloatingUpdatesBell onNavigate={handleNavigate} />}
     </div>
   );
 }

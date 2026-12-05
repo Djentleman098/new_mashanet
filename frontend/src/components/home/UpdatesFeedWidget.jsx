@@ -94,8 +94,9 @@ function formatSpecificDateHe(dateValue) {
 
 export const UpdatesFeedWidget = ({
   activeContext = null,
-  canAdd = true,
+  canAdd = false,
   onNavigate,
+  onClose,
 }) => {
   const [updates, setUpdates] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -309,15 +310,14 @@ export const UpdatesFeedWidget = ({
               </div>
             </div>
 
-            {canAdd && (
+            {onClose && (
               <button
                 type="button"
-                onClick={() => setIsModalOpen(true)}
-                className="px-2.5 py-1 bg-white/15 hover:bg-white/25 text-[#e2c27a] border border-white/25 rounded-full text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors shrink-0 whitespace-nowrap"
-                title="הוספת עדכון חדש"
+                onClick={onClose}
+                className="text-white/70 hover:text-white p-1.5 rounded-lg hover:bg-white/10 cursor-pointer transition-colors shrink-0"
+                aria-label="סגור מרכז עדכונים"
               >
-                <Plus className="w-3 h-3" />
-                <span>עדכון</span>
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>

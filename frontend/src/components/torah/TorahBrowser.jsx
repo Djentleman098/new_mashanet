@@ -22,9 +22,8 @@ export const TorahBrowser = () => {
     <LibraryScreen
       screenId="screen_torah"
       title="התורה החילית"
-      subtitle="הפקודות, המדיניות והספרות המקצועית של החיל, מסודרות לפי תחומים."
-      searchPlaceholder="חפש במסמכים, תורת המשא״ן, פקודות כ״א, אסמכתאות ועוד..."
-      searchHint="החיפוש תומך בחיפוש גמיש, ללא תלות בסימני פיסוק וסופיות"
+      subtitle='ספרים מקצועיים, הוראות שעה, הוראות קמש"ר ועוד'
+      searchPlaceholder='חיפוש בתורה החיילית'
       heroVisual={torahVisual}
       wrapperClass="pk"
       itemNoun="מסמכים"

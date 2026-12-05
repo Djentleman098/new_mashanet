@@ -94,6 +94,65 @@ def prepare_write_payload(table_name: str, cols: set, payload: dict, username: s
     return clean
 
 
+def auto_notify_content_creation(conn, table_name: str, item_uuid, payload: dict, username: str = None):
+    """Automatically insert an announcement into updates when new key content is published."""
+    title = payload.get('title') or payload.get('technical_title') or ''
+    if not title:
+        return
+
+    update_title = None
+    update_desc = payload.get('description') or ''
+    section_key = None
+    target_view = None
+
+    if table_name == 'commander_message':
+        update_title = f"איגרת פיקודית חדשה: {title}"
+        section_key = 'commander'
+        target_view = 'koad'
+    elif table_name == 'documents':
+        sec = payload.get('section_key') or 'torah'
+        if sec == 'torah':
+            update_title = f"מסמך תורה חדש: {title}"
+            section_key = 'torah'
+            target_view = 'torah'
+        elif sec == 'hadracha':
+            update_title = f"ערכת הדרכה חדשה: {title}"
+            section_key = 'hadracha'
+            target_view = 'hatmaa'
+        elif sec == 'segal':
+            update_title = f"פקודה חיילית חדשה: {title}"
+            section_key = 'segal'
+            target_view = 'segal'
+        elif sec == 'tachkirim':
+            update_title = f"תחקיר ולמידה חדש: {title}"
+            section_key = 'tachkirim'
+            target_view = 'tachkirim'
+    elif table_name == 'system_versions':
+        update_title = f"גרסת מערכת חדשה: {title}"
+        section_key = 'maarachot'
+        target_view = 'maarachot'
+    elif table_name == 'references':
+        update_title = f"אסמכתא / הודעה חדשה: {title}"
+        section_key = 'maarachot'
+        target_view = 'maarachot'
+    elif table_name == 'segal_dashboards':
+        update_title = f"דש״ב סגל חדש: {title}"
+        section_key = 'segal'
+        target_view = 'segal'
+
+    if update_title and section_key:
+        conn.execute(
+            """
+            insert into "updates" (
+                uuid, title, description, section_key, active_from, username
+            ) values (
+                gen_random_uuid(), ?, ?, ?, current_timestamp, ?
+            )
+            """,
+            [update_title, update_desc, section_key, username or 'מערכת']
+        )
+
+
 def enrich_records(conn, table_name: str, records: list):
     """Enrich records with relations, lookups, and human-readable metadata."""
     if not records:
@@ -222,6 +281,13 @@ def db_create(table_name: str, payload: dict, username: str = None):
         new_uuid = conn.execute(q, list(clean_payload.values())).fetchone()[0]
         for rel_table, (parent_col, child_col, child_ids) in relations.items():
             insert_junction(conn, rel_table, parent_col, new_uuid, child_col, child_ids)
+
+        # Trigger automatic update generation for relevant tables
+        try:
+            auto_notify_content_creation(conn, table_name, new_uuid, clean_payload, username)
+        except Exception:
+            pass
+
         return new_uuid
 
 

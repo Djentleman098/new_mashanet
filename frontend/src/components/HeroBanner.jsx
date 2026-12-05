@@ -229,9 +229,6 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
                     ) : (
                       <div className="p-5 text-center text-xs text-slate-500">
                         <p className="font-bold text-slate-700">לא נמצאו תוצאות עבור "{query}"</p>
-                        <p className="text-[11px] text-slate-400 mt-1">
-                          החיפוש תומך במילים ללא גרשיים ("דוח" במקום "דו"ח 1"), מילים חלקיות ותחיליות.
-                        </p>
                       </div>
                     )}
                   </div>
@@ -280,9 +277,6 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
             <div className="flex items-center justify-between mb-2.5 px-1">
               <span className="text-xs font-bold text-[#e2c27a]">
                 הפלטפורמות החיליות
-              </span>
-              <span className="text-[11px] text-slate-300 font-semibold">
-                קישורים מהירים
               </span>
             </div>
 

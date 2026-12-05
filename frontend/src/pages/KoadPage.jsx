@@ -56,7 +56,7 @@ export const KoadPage = () => {
       <div className="pk w-full mb-6">
         <PageHeroHeader
           title="דבר המפקד"
-          subtitle="איגרות מפקד החיל, דגשים פיקודיים ומדיניות החיל במבט ישיר."
+          subtitle="איגרות קצין משאבי האנוש הראשי וראש חטיבת הנפגעים"
           visual={letterVisual}
         />
       </div>
@@ -66,11 +66,11 @@ export const KoadPage = () => {
       {loading ? (
         <div className="py-16 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
           <Loader2 className="w-6 h-6 animate-spin text-[#c9a24a]" />
-          <span>טוען אגרות מפקד מהשרת...</span>
+          <span>טוען אגרות מפקד...</span>
         </div>
       ) : letters.length === 0 ? (
         <div className="my-8 p-12 text-center bg-white rounded-2xl border border-slate-200 text-xs text-slate-500">
-          לא נמצאו אגרות מפקד פעילות במערכת. ניתן להוסיף איגרת דרך מסך ניהול ומנהלן.
+          לא נמצאו אגרות מפקד פעילות במערכת.
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start my-6">
@@ -150,7 +150,7 @@ export const KoadPage = () => {
                   {selectedLetter.description}
                 </div>
 
-                <footer className="hlt-actions flex items-center justify-between pt-6 border-t border-[#c9a24a]/30 mt-8">
+                <footer className="hlt-actions flex items-center justify-center pt-6 border-t border-[#c9a24a]/30 mt-8">
                   <button
                     onClick={() => {
                       window.print();
@@ -168,21 +168,6 @@ export const KoadPage = () => {
                       />
                     </svg>
                     <span>הורדת האיגרת / הדפסה (PDF)</span>
-                  </button>
-
-                  <button
-                    onClick={handleShare}
-                    className="hlt-btn hlt-btn-ghost px-4 py-2 bg-[#EEF3FA] hover:bg-[#E2EAF6] border-1.5 border-[#CAD5E8] hover:border-[#c9a24a] text-[#0f1c3c] font-bold rounded-full text-xs cursor-pointer transition-all shadow-2xs inline-flex items-center gap-1.5"
-                    type="button"
-                  >
-                    {copiedShare ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>הקישור הועתק</span>
-                      </>
-                    ) : (
-                      <span>שיתוף האיגרת 🔗</span>
-                    )}
                   </button>
                 </footer>
               </article>

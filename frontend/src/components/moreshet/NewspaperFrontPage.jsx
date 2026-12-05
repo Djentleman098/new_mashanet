@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen } from 'lucide-react';
+import { api } from '../../api/axiosClient';
 import leadArchiveImg from '../../assets/images/moreshet_lead_archive_1795068102674.jpg';
 import vintageLedgerImg from '../../assets/images/moreshet_vintage_ledger_1795068101414.jpg';
 
@@ -97,8 +98,44 @@ const TIMELINE_MILESTONES = [
 ];
 
 export const NewspaperFrontPage = () => {
+  const [dbArticles, setDbArticles] = useState([]);
   const [selectedPeriod, setSelectedPeriod] = useState('all');
   const [selectedArticle, setSelectedArticle] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await api.loader.loadScreen('screen_moreshet');
+        if (mounted && res.data?.articles && res.data.articles.length > 0) {
+          const mapped = res.data.articles.map((a, idx) => ({
+            id: a.uuid || `db_art_${idx}`,
+            isLead: idx === 0,
+            period: a.period || 'iron_swords',
+            periodLabel: a.period_label || 'מורשת',
+            date: a.date || '2026',
+            kicker: a.kicker || 'כתבת מורשת',
+            title: a.title,
+            deck: a.deck || '',
+            image: a.file_path ? api.file.getPreviewUrl(a.file_path) : (a.image ? api.file.getPreviewUrl(a.image) : leadArchiveImg),
+            imageCaption: a.image_caption || '',
+            desc: a.description || a.desc || '',
+            fullContent: a.full_content || a.description || '',
+            author: a.author || 'ענף מורשת וחינוך',
+            readTime: a.read_time || '3 דקות קריאה',
+          }));
+          setDbArticles(mapped);
+        }
+      } catch (e) {
+        // Fallback to HISTORICAL_ARTICLES
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const articlesToDisplay = dbArticles.length > 0 ? dbArticles : HISTORICAL_ARTICLES;
 
   const periods = [
     { id: 'all', label: 'המהדורה המלאה' },
@@ -108,7 +145,7 @@ export const NewspaperFrontPage = () => {
     { id: 'foundation', label: 'הקמת החיל (1948)' },
   ];
 
-  const filteredArticles = HISTORICAL_ARTICLES.filter((art) => {
+  const filteredArticles = articlesToDisplay.filter((art) => {
     return selectedPeriod === 'all' || art.period === selectedPeriod;
   });
 
@@ -123,9 +160,7 @@ export const NewspaperFrontPage = () => {
         {/* Top Dateline & Edition Ribbon */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-400 text-[11px] sm:text-xs font-medium text-stone-600 tabular-nums">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-stone-900">גיליון מיוחד מס׳ תשפ״ז-78</span>
-            <span aria-hidden="true">·</span>
-            <span>הוצאה מיוחדת של מוסף המורשת</span>
+            <span className="font-bold text-stone-900">גיליון מיוחד</span>
           </div>
           <div className="flex items-center gap-3">
             <span>ארכיון חיל משאבי האנוש</span>
@@ -141,14 +176,14 @@ export const NewspaperFrontPage = () => {
               className="w-8 h-8 object-contain opacity-90"
             />
             <span className="text-[11px] font-serif tracking-widest text-stone-600 font-bold">
-              צה״ל · חיל משאבי האנוש · ענף מורשת והיסטוריה
+              חיל משאבי האנוש וחטיבת הנפגעים
             </span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-black font-serif text-stone-950 tracking-tight leading-none">
             ידיעות המשא״ן
           </h1>
           <p className="mt-1.5 text-xs sm:text-sm font-serif italic text-stone-700">
-            עיתון המורשת, השורשים והגבורה השקטה של מערך משאבי האנוש בישראל
+            עיתון המורשת של חיל משאבי האנוש
           </p>
         </header>
 
@@ -370,8 +405,8 @@ export const NewspaperFrontPage = () => {
 
         {/* Newspaper Bottom Colophon */}
         <footer className="mt-8 pt-3 border-t-2 border-stone-900 flex flex-wrap items-center justify-between gap-2 text-[11px] font-serif text-stone-600">
-          <span>ידיעות המשא״ן · ארכיון המורשת של חיל משאבי האנוש</span>
-          <span className="tabular-nums">כל הזכויות שמורות · צה״ל 1948–2026</span>
+          <span>ידיעות המשא״ן · עיתון המורשת של חיל משאבי האנוש</span>
+          <span className="tabular-nums">כל הזכויות שמורות</span>
         </footer>
       </article>
 

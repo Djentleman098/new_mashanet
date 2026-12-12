@@ -115,7 +115,26 @@ export default function App() {
 
   const showUpdatesSidebar = VIEWS_WITH_UPDATES.has(currentView);
 
+  const canAccessAdmin = Boolean(
+    currentUser?.is_admin ||
+    (currentUser?.allowed_entities && currentUser.allowed_entities.length > 0)
+  );
+
+  // חסימת גישה וניתוב החוצה ממסך מנהלן עבור משתמש ללא הרשאות
+  useEffect(() => {
+    if (currentUser && currentView === 'admin' && !canAccessAdmin) {
+      setCurrentView('home');
+      if (typeof window !== 'undefined' && window.history) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    }
+  }, [currentUser, currentView, canAccessAdmin]);
+
   const handleNavigate = (view, targetSectionId = null, options = {}) => {
+    if (view === 'admin' && currentUser && !canAccessAdmin) {
+      return;
+    }
+
     if (view === 'maarachot') {
       setMaarachotState({
         tab: options.tab || 'versions',

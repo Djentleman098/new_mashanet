@@ -737,11 +737,11 @@ To backup the database safely without stopping readers:
   - Microsoft IIS authenticates domain users against Active Directory domain controllers.
   - The reverse proxy configuration in `IIS/web.config` extracts the authenticated server variable `{AUTH_USER}` or `{REMOTE_USER}` (e.g. `CORP\s8638260`) and injects headers `x-remote-user: {AUTH_USER}` and `remote-user: {AUTH_USER}` when forwarding requests to the FastAPI backend.
   - The backend (`current_username` in `backend/src/services/auth.py`) strips the domain prefix and normalizes the sAMAccountName (e.g., `s8638260`).
-- **Development & Local Testing Mode (Outside the Domain)**:
-  - Outside the closed network, Active Directory domain controllers are typically unreachable. To enable seamless local testing of any user identity and role:
-    1. **Interactive UI User Switcher (Recommended)**: Clicking the user chip in the Navbar opens the *"בדיקת IWA וסימולציית משתמשים"* dialog. Developers can click any preset (`admin`, `s8638260`, `tohad_user`, `tovam_user`, etc.) or type any custom username. The selected identity is stored in `localStorage` under `mashanet_dev_user` and transmitted on all API calls via the `x-client-username` HTTP header intercepted by Axios.
-    2. **Via `.env` Configuration**: Set `DEV_USERNAME=s8638260` in `backend/.env`.
-    3. **Precedence**: `x-client-username` (browser header) > `DEV_USERNAME` (`.env`) > `remote-user` / `x-remote-user` (IIS IWA) > fallback default `'admin'`.
+- **Local Development Mode (Windows Native)**:
+  - When running locally outside IIS, the backend directly detects the authenticated Windows OS user via `os.getenv('USERNAME')` or `getpass.getuser()`.
+  - For example, on the local workstation, the system identifies `johna`.
+  - Permissions are strictly assigned in the `auth` table: users not listed in `auth` receive no management permissions, do not see the admin button in the Navbar, and are immediately routed out if attempting to access `/admin`.
+  - To assign permissions, an administrator inserts the username into the `auth` table with the desired role (e.g. `מנהלן`, `ענף תוה"ד`, `ענף תוב"ם`, etc.), exactly as in the production closed network.
 
 ### 7.2 Active Directory Validation
 If `AD_SERVER` is populated in `.env`, `backend/src/services/auth.py` queries Active Directory over LDAPS using service account credentials (`AD_SERVICE_USER` / `AD_SERVICE_PASSWORD`) to extract `displayName`, `mail`, `department`, and `memberOf` group memberships.

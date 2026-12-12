@@ -765,6 +765,16 @@ export const AdminPage = () => {
     }
   }, [visibleManagementConfigs, selectedManagementEntity]);
 
+  // Auto-redirect unauthorized users completely out of admin screen
+  useEffect(() => {
+    if (currentUser && !isAdmin && visibleManagementConfigs.length === 0) {
+      const timer = setTimeout(() => {
+        window.location.href = window.location.pathname;
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [currentUser, isAdmin, visibleManagementConfigs]);
+
   const activeConfig =
     activeTab === 'management'
       ? visibleManagementConfigs.find((c) => c.entity === selectedManagementEntity) || visibleManagementConfigs[0]
@@ -775,6 +785,29 @@ export const AdminPage = () => {
     activeTab === 'management' ? selectedManagementEntity : selectedLookupEntity;
   const setActiveEntityKey =
     activeTab === 'management' ? setSelectedManagementEntity : setSelectedLookupEntity;
+
+  if (currentUser && !isAdmin && visibleManagementConfigs.length === 0) {
+    return (
+      <section className="view-screen active w-full min-h-[50vh] bg-white rounded-2xl shadow-sm border border-red-200 p-8 flex flex-col items-center justify-center text-center gap-4 my-6">
+        <div className="w-14 h-14 rounded-full bg-red-50 text-red-600 flex items-center justify-center border border-red-200 shadow-xs">
+          <Shield className="w-7 h-7" />
+        </div>
+        <h2 className="text-xl font-bold text-[#0f1c3c]">גישה נדחתה: אין לך הרשאות ניהול</h2>
+        <p className="text-xs text-slate-500 max-w-md leading-relaxed">
+          הנך מחובר כמשתמש <b>{currentUser.username}</b>. משתמש זה אינו מורשה לניהול במערכת משא״נט. מנתב בחזרה לעמוד הבית...
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            window.location.href = window.location.pathname;
+          }}
+          className="px-4 py-2 bg-[#0f1c3c] text-[#e2c27a] rounded-xl text-xs font-bold cursor-pointer"
+        >
+          מעבר מיידי לעמוד הבית
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section className="view-screen active w-full min-h-[65vh] bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-7 flex flex-col gap-5">

@@ -1,10 +1,12 @@
+import getpass
+import os
 from fastapi import APIRouter, HTTPException, Request
 from ldap3 import Server, Connection, SUBTREE, NTLM, Tls
 from ldap3.utils.conv import escape_filter_chars
 import ssl
 from src.config import (
     AD_SERVER, AD_DOMAIN, AD_SERVICE_USER, AD_SERVICE_PASSWORD, AD_SEARCH_BASE,
-    DEV_USERNAME, SCREEN_MAP, ROLE_PERMISSIONS, VIRTUAL_TO_PHYSICAL_TABLE, ADMIN_ONLY_TABLES
+    SCREEN_MAP, ROLE_PERMISSIONS, VIRTUAL_TO_PHYSICAL_TABLE, ADMIN_ONLY_TABLES
 )
 from src.db.database import get_db_connection
 
@@ -13,25 +15,25 @@ router = APIRouter(prefix='/api/auth', tags=['Auth'])
 
 def current_username(request: Request):
     """
-    Extract username from request headers.
-    Checks:
-    - x-client-username (explicitly sent by browser/frontend for dev role simulation)
-    - DEV_USERNAME (if configured in .env)
-    - remote-user / x-remote-user (from IIS / reverse proxy Windows Authentication / IWA)
-    - Defaults to 'admin' in development / standalone mode
+    Extract real authenticated Windows username.
+    1. Checks headers from IIS Windows Authentication (IWA / Kerberos / NTLM):
+       - remote-user, x-remote-user, auth-user
+    2. If running locally outside IIS:
+       - Detects the actual logged-in Windows OS username via os.getenv('USERNAME') or getpass.getuser()
+    3. Normalizes by stripping domain prefix (e.g. CORP\\s8638260 -> s8638260, LAPTOP\\johna -> johna)
     """
-    client_user = request.headers.get('x-client-username')
-    if client_user:
-        return client_user.split('\\')[-1].split('@')[0]
+    raw_user = (
+        request.headers.get('remote-user') or
+        request.headers.get('x-remote-user') or
+        request.headers.get('auth-user')
+    )
+    if not raw_user or not raw_user.strip():
+        try:
+            raw_user = os.getenv('USERNAME') or getpass.getuser() or 'guest'
+        except Exception:
+            raw_user = 'guest'
 
-    if DEV_USERNAME:
-        return DEV_USERNAME.split('\\')[-1].split('@')[0]
-
-    username = request.headers.get('remote-user') or request.headers.get('x-remote-user')
-    if username:
-        return username.split('\\')[-1].split('@')[0]
-
-    return 'admin'
+    return raw_user.split('\\')[-1].split('@')[0].strip().lower()
 
 
 def roles_for(username: str):
@@ -134,7 +136,7 @@ def get_current_windows_user(request: Request):
     is_admin = 'admin' in user_roles or 'מנהלן' in user_roles
     allowed_entities = compute_allowed_entities(user_roles)
 
-    details = {'username': username} if DEV_USERNAME else get_user_details_from_ad(username)
+    details = get_user_details_from_ad(username) if AD_SERVER else {'username': username}
     return {
         'username': username,
         'details': details or {'username': username},
@@ -164,7 +166,7 @@ def get_user_full_info(request: Request):
     user_roles = roles_for(username)
     is_admin = 'admin' in user_roles or 'מנהלן' in user_roles
     allowed_entities = compute_allowed_entities(user_roles)
-    ad_details = get_user_details_from_ad(username)
+    ad_details = get_user_details_from_ad(username) if AD_SERVER else {'username': username}
     return {
         'username': username,
         'roles': user_roles,
@@ -172,7 +174,6 @@ def get_user_full_info(request: Request):
         'is_read_only': 'read_only' in user_roles,
         'allowed_entities': allowed_entities,
         'ad_details': ad_details,
-        'dev_mode': bool(DEV_USERNAME)
     }
 
 

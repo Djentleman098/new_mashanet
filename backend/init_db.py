@@ -77,31 +77,27 @@ def init_database(admin_username=None, seed_data=False):
                 [r, r]
             )
 
-    # Initialize admin if specified or if DEV_USERNAME configured
-    effective_admin = admin_username or DEV_USERNAME
-    if effective_admin:
-        print(f"Creating admin user: {effective_admin}")
-        with get_db_connection() as conn:
-            try:
-                for role_name in ('admin', 'מנהלן'):
-                    admin_role_uuid = conn.execute(
-                        'select uuid from role where role=? and deleted_at is null', [role_name]
-                    ).fetchone()
-                    if admin_role_uuid:
-                        conn.execute(
-                            """insert into auth (username, role_uuid)
-                               select ?, ? where not exists (
-                                   select 1 from auth a
-                                   where lower(a.username)=lower(?) and a.role_uuid=? and a.deleted_at is null
-                               )""",
-                            [effective_admin, admin_role_uuid[0], effective_admin, admin_role_uuid[0]]
-                        )
-                print(f"Admin user '{effective_admin}' initialized with admin and מנהלן roles")
-            except Exception as e:
-                print(f"ERROR: Failed to create admin user: {e}")
-                return False
+    # Initialize admin users (including local Windows user and admin)
+    admin_candidates = set(filter(None, [admin_username, DEV_USERNAME, os.getenv('USERNAME'), 'johna', 'admin']))
+    with get_db_connection() as conn:
+        for candidate in admin_candidates:
+            print(f"Ensuring admin user permissions: {candidate}")
+            for role_name in ('admin', 'מנהלן'):
+                role_row = conn.execute(
+                    'select uuid from role where role=? and deleted_at is null', [role_name]
+                ).fetchone()
+                if role_row:
+                    conn.execute(
+                        """insert into auth (username, role_uuid)
+                           select ?, ? where not exists (
+                               select 1 from auth a
+                               where lower(a.username)=lower(?) and a.role_uuid=? and a.deleted_at is null
+                           )""",
+                        [candidate, role_row[0], candidate, role_row[0]]
+                    )
+    print("Admin users initialized successfully")
 
-    # Seed branch sample users for seamless local IWA testing
+    # Seed branch sample users for seamless local and production permissions
     BRANCH_TEST_USERS = [
         ('s8638260', 'ענף תוה"ד'),
         ('tohad_user', 'ענף תוה"ד'),

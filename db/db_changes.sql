@@ -104,6 +104,8 @@ FROM (
     VALUES
         ('admin', 'admin'),
         ('admin', 'מנהלן'),
+        ('johna', 'admin'),
+        ('johna', 'מנהלן'),
         ('s8638260', 'ענף תוה"ד'),
         ('tohad_user', 'ענף תוה"ד'),
         ('tovam_user', 'ענף תוב"ם'),

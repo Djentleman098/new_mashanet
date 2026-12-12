@@ -70,18 +70,10 @@ const createApiClient = () => {
     },
   });
 
-  // Request interceptor to pass simulated Windows / IWA username if set in dev mode
-  axiosInstance.interceptors.request.use((config) => {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        const devUser = window.localStorage.getItem('mashanet_dev_user');
-        if (devUser) {
-          config.headers['x-client-username'] = devUser;
-        }
-      }
-    } catch (e) {}
-    return config;
-  });
+  // Ensure any leftover simulation storage is cleared
+  if (typeof window !== 'undefined' && window.localStorage) {
+    window.localStorage.removeItem('mashanet_dev_user');
+  }
 
   // Response interceptor for error handling
   axiosInstance.interceptors.response.use(

@@ -1,108 +1,94 @@
-# Mashanet - Changelog
+# יומן שינויים — משא״נט (CHANGELOG)
 
-All notable changes to this project will be documented in this file.
+כל השינויים, השיפורים, התיקונים והתוספות שבוצעו במערכת משא״נט מתועדים בקובץ זה.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+---
 
-## [Unreleased] - Simplified Windows Deployment
+## [1.3.0] — 2026-12-12
 
-### Added
+### נוסף (Added)
+- **מנגנון הרשאות ענפי מבוסס תפקידים (RBAC) ואינטגרציית Windows Authentication (IWA)**:
+  - הגדרת 7 תפקידים ענפיים מובנים במסד הנתונים: `מנהלן` (Admin), `ענף תוה"ד`, `ענף תוב"ם`, `ענף כ"א`, `ענף ביקורת אכ"א`, `בה"ד 11`, `רמ"ד הו"ב`.
+  - ניהול מטריצת ההרשאות בקובץ קונפיגורציה מרכזי `ROLE_PERMISSIONS` ב-`backend/src/config.py` בדומה ל-`SCREEN_MAP`.
+  - אכיפה הרמטית של הרשאות בשרת ב-`backend/src/services/auth.py` (`verify_permission`):
+    - כל משתמש רשאי לקרוא תכנים כלליים.
+    - עריכה, הוספה ומחיקה מוגבלות strictly לטבלאות המורשות לענף של המשתמש.
+    - טבלאות ניהול רגישות (`auth`, `role`, `usage_logs`, `visits`) מוגבלות באופן בלעדי למנהלן (`מנהלן` / `admin`).
+  - ממשק הניהול (`AdminPage.jsx`) מציג כעת לכל משתמש אך ורק את הטבלאות שיש לו הרשאה לנהל.
+  - העברת טבלאות ההרשאות וניטור השימושיות לאזור ייעודי למנהלן בלבד בטאב טבלאות הערכים (מוסתר לחלוטין ממשתמשים שאינם מנהלנים).
+  - **כלי סימולציה ובדיקת IWA מקומית**:
+    - הוספת מודאל החלפת זהות אינטראקטיבי בלחיצה על תגית המשתמש בסרגל הניווט (Navbar).
+    - מאפשר בדיקה נוחה לוקאלית מחוץ לרשת הסגורה עבור כל משתמש (כגון `s8638260`, משתמשי ענפים שונים או משתמש חופשי) ללא צורך ב-Active Directory Domain Controller.
+    - שמירת הזהות ב-`localStorage` והעברתה אוטומטית ב-HTTP Header `x-client-username` בכל קריאות ה-API דרך Axios Interceptor.
+- **העתקת קישור ישיר וניתוב עמוק (Deep Linking) בכלל מדורי המערכת**:
+  - הוספת כפתור "העתק קישור" עם חיווי העתקה ללוח (Clipboard) וגלילה/הדגשה אוטומטית בעת פתיחה:
+    - **דבר המפקד**: קישור ישיר לכל איגרת (`?view=koad&id=...`) עם מעבר אוטומטי וגלילה לאיגרת.
+    - **מאגר הידע**: קישור ישיר לכל שורת מסמך תורה (`?view=torah&id=...`) עם גלילה והדגשה ויזואלית.
+    - **הדרכה והטמעה**: קישור ישיר לכל ערכת הדרכה (`?view=hatmaa&id=...`).
+    - **גרסאות מערכת**: קישור ישיר לכל גרסה במסך מערכות (`?view=maarachot&tab=versions&id=...`).
+    - **סגל**: קישור ישיר לכל דש״ב/גאנט (`?view=segal&tab=dashboards&id=...`) ולכל פקודה (`?view=segal&tab=commands&id=...`).
+    - **תחקירים ולמידה**: קישור ישיר לכל דוח תחקיר (`?view=tachkirim&id=...`).
+    - **כתבות במורשת**: קישור ישיר לכל כתבה בעיתון המורשת (`?view=moreshet&article=...`) עם פתיחה אוטומטית של חלון הקריאה.
+- **הצגת שעה מלאה ביומני ניטור השימושיות (`usage_logs`)**:
+  - עמודת זמן מציגה כעת תאריך מלא ושעה מדויקת ברמת שניות (HH:MM:SS) בטבלת הניהול.
 
-#### Deployment
-- **deploy_local.bat** — Automated local deployment script
-  - Builds React frontend into static files
-  - Creates deployment directory with wheels for offline installation
-  - Sets up Python virtual environment
-  - Initializes DuckDB
-  - Starts FastAPI serving both frontend and backend
-  - Opens application in browser
+### שונה (Changed)
+- **סרט נע (Tickers) של תמונות הגלריה ב-HeroBanner**:
+  - הקרוסלות האנכיות הורחבו משמעותית (`w-40 2xl:w-48`) ונפרסות כעת על **כל הגובה האנכי של הבמה** — מתחתית ה-Navbar ועד לתחתית ה-HeroBanner.
+  - תמונות מוגדלות (`w-34 2xl:w-40 h-24 2xl:h-28`), אפקטי Fade עליון ותחתון, וכותרות תחתונות ועליונות ברורות.
+- **כפתור התראות צף (Floating Updates Bell)**:
+  - הוצמד באופן מפורש לצד ימין של המסך (`right-6 sm:right-8`).
+  - נוספה אנימציית קפיצה עדינה (`animate-bounce`).
+  - מבנה רחב במבנה Pill עם מרווחים פנימיים נדיבים (Horizontal Padding `px-6 py-3.5`) בין אייקון הפעמון לקצוות, תווית טקסט ברורה ומונה התראות מובלט.
+- **צמצום משמעותי של שוליים מימין ומשמאל בכל המערכת**:
+  - הרחבת כלל המכלים ממגבלת 1140px הישנה למסכי Widescreen מודרניים (`max-w-[1540px]` ו-`max-w-[1560px]`).
+  - תיקון חוק ה-Navbar המגביל ב-`index.css` (מ-1220px ל-1560px) וצמצום מרווחי Gutter ריקים בצדי המסך.
 
-- **deploy_iis.bat** — Automated IIS deployment script
-  - Creates IIS-ready deployment package
-  - Includes IIS web.config for reverse proxy
-  - Sets up backend for IIS serving
-  - Configures static file serving and /api proxy
+---
 
-- **IIS/web.config** — IIS reverse proxy configuration
-  - Static file serving for React assets
-  - SPA routing support
-  - API proxy to FastAPI backend
+## [1.2.0] — 2026-12-12
 
-#### Backend
-- **Static File Serving** (main.py) — FastAPI now serves React frontend directly
-  - Removes need for Nginx in production
-  - Simplifies deployment architecture
+### נוסף (Added)
+- **טבלת ניטור שימושיות (`usage_logs`)**:
+  - הקמת טבלת מסד נתונים חדשה `usage_logs` עם עמודות `uuid`, `created_at`, `updated_at`, `deleted_at`, `username`, `action_type`, `page_name`, `details`.
+  - תמיכה בסוגי פעולות: כניסה לאתר / התחלת סשן (`session_start`) ומעבר לכל אחד מעמודי האתר (`page_view`).
+  - נקודות קצה בשרת ב-`backend/src/services/auth.py`: `POST /api/auth/activity` לרישום פעילות ו-`GET /api/auth/activity` לצפייה בלוגים.
+  - תיעוד אוטומטי מתוך ה-Frontend ב-`App.jsx` על כל כניסה ומעבר עמודים.
+  - הוספת ישות ניהול `usage_logs` במסך הניהול (`AdminPage.jsx`) לצפייה נוחה ביומני הפעילות.
+- **סרט נע (Ticker / Marquee) אנכי של תמונות הגלריה ב-HeroBanner**:
+  - הוספת 2 קרוסלות אנכיות אינסופיות בצדי הבמה הראשית של עמוד הבית:
+    - **צד ימין**: סרט נע מלמעלה למטה (`animate-ticker-down`).
+    - **צד שמאל**: סרט נע מלמטה למעלה (`animate-ticker-up`).
+  - מציג את 10 התמונות האחרונות שהועלו לגלריה עם תמיכה בעצירת אנימציה בריחוף עכבר (Hover Pause).
+  - לחיצה על כל אזור של הסרט הנע מובילה ישירות לגלריית חיל המשא״ן.
+- **אופן תצוגה גמיש בדבר המפקד (טקסט חופשי או מסמך PDF)**:
+  - הוספת עמודת `display_mode` בטבלת `commander_message` (`'text'` או `'pdf'`).
+  - עדכון ממשק הניהול ב-`AdminPage.jsx` לבחירת אופן התצוגה והעלאת קובץ PDF ייעודי.
+  - מסך דבר המפקד (`KoadPage.jsx`) מציג כעת Preview אינטראקטיבי ומלא של מסמך ה-PDF כאשר מוגדר מצב PDF, לצד כפתור למעבר בין טקסט חופשי למסמך.
+- **הצגת שם המשתמש המחובר בסרגל הניווט (Navbar)**:
+  - הצגת תגית משתמש ייעודית בקצה סרגל הניווט העליון המציגה את שם המשתמש המחובר, תגית מנהל למורשים וזיהוי אוטומטי.
+- **קובץ מיגרציה ורישום שינויי מסד נתונים (`db/db_changes.sql`)**:
+  - קובץ SQL ייעודי המכיל את כל פקודות ה-DDL הנדרשות להרצה קלה ומיידית בסביבה מקומית או בסביבת פרודקשן.
 
-#### Database
-- **Search Endpoint** (`/api/search`) — Global Hebrew fuzzy search with relevance ranking
+### שונה (Changed)
+- **שינוי שם בניווט (Navbar)**:
+  - עודכן שם הטאב בסרגל הניווט העליון מ-**"תורה"** ל-**"מאגר הידע"**.
+- **הסרת כפתור הגלריה הנפרד מעמוד הבית**:
+  - הוסר כפתור המעבר הידני לגלריה מתחת לכרטיס החזון ב-`HomePage.jsx` — הכניסה מתבצעת כעת ישירות מאזור הסרטים הנעים ב-HeroBanner.
+- **שדרוג מקיף למנוע החיפוש הכלל-חילי (`search.py`)**:
+  - תוקן באג קריטי במנגנון הטוקניזציה שסינן החוצה תוצאות עקב דרישת התאמה בו-זמנית של כל תחיליות המילים.
+  - תיקון טבלת המרת אותיות סופיות בעברית (`ך` תוקנה ל-`כ`).
+  - הרחבת החיפוש לכלל טבלאות המערכת: מסמכים, אסמכתאות, גרסאות מערכת, איגרות מפקד, מאמרי מורשת, תמונות גלריה, אנשי קשר, ופלטפורמות.
+  - תמיכה בחיפוש בתוכן קובצי טקסט מצורפים (`.txt`, `.md`, `.json`, `.csv`).
+  - סנכרון מבנה התגובה מול ה-Frontend ב-`axiosClient.js` כך שמערך התוצאות נקלט ומרונדר מיידית.
+- **הפעלת חיפוש בעמודים הפנימיים**:
+  - הוספת תיבת חיפוש וסינון פעיל במסך תחקירים ולמידה (`TachkirimBrowser.jsx`).
+  - הוספת תיבת חיפוש במסך גלריית התמונות (`GalleryPage.jsx`).
+  - הרחבת שדות החיפוש במסך הספרייה (`LibraryScreen.jsx`) כך שכוללים כותרות קטגוריה, מחבר ותחומי תוכן.
 
-### Changed
-
-- **Docker Removed** — No longer requires Docker or Docker Compose
-- **Nginx Removed** — IIS serves static files directly
-- **Deployment Simplified** — Single application, one deployment package
-- **Environment Configuration** — Unified .env for both local and production
-
-### Removed
-
-- **Docker Files**:
-  - docker-compose.yml
-  - frontend/Dockerfile
-  - backend/Dockerfile
-  - .env.docker.example
-  - frontend/nginx.conf
-  - backend/entrypoint.sh
-
-- **Old Scripts**:
-  - build_release.bat
-  - install.bat
-  - start_local.bat
-  - start_backend.bat
-  - generate_wheels.bat
-
-- **Duplicate Documentation**:
-  - README_DEPLOYMENT.md (merged into README.md)
-  - INTEGRATION_PLAN.md
-  - INTEGRATION_MAP.md
-  - API_CONTRACT.md
-
-### Deployment Architecture
-
-**Before**:
-```
-Docker + Nginx + FastAPI + Node.js (at runtime)
-```
-
-**After**:
-```
-IIS + FastAPI (with built-in static file serving)
-```
-
-### Prerequisites
-
-- Python 3.11+
-- Node.js 18+ (for build only - not required at runtime)
-- IIS with URL Rewrite module (for production)
-- Windows Server 2016+ or Windows 10+
-
-### URLs
-
-- **Local Development**: http://localhost:8000
-- **Production (IIS)**: http://localhost
-
-### Fixed
-
-- **Frontend Serving** — FastAPI now serves compiled frontend at `/`
-- **API Proxy** — IIS web.config properly routes `/api/*` to FastAPI
-- **React Router** — Client-side routing works with browser refresh
-- **Database Paths** — Correct relative paths for deployment
-- **Environment Configuration** — Proper dev/prod separation
-
-## [0.1.0] - Initial Release
-
-### Added
-- Initial repository structure
-- FastAPI backend with CRUD operations
-- React/Vite frontend with custom routing
-- DuckDB database with DDL files
+### תוקן (Fixed)
+- **סקריפטי פריסה והקמה ב-Windows (`deploy_local.bat`, `deploy_iis.bat`, `start.bat`)**:
+  - פתרון כשל ביצירת ה-Virtual Environment שנגרם מ-Stub מדומה של מיקרוסופט (`WindowsApps\python.exe`).
+  - הוספת מנגנון זיהוי מקיף הבודק הפעלה אמיתית דרך `py -3`, `python`, נתיבי התקנה מקומיים, וגיבוי העתקה מ-`backend\venv`.
+- **מניעת שגיאות הרצה**:
+  - וידוא קיום עמודות תואמות בכל הטבלאות ב-DuckDB בעת הרצת שאילתות חיפוש רוחביות.

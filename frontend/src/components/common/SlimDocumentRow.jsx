@@ -52,9 +52,9 @@ export const SlimDocumentRow = ({
   return (
     <div
       id={id}
-      className={`rounded-xl border transition-all ${
+      className={`rounded-xl border transition-colors duration-150 ${
         isHighlighted
-          ? 'bg-[#fff8e6] border-[#c9a24a] ring-2 ring-[#c9a24a]/35 shadow-sm'
+          ? 'bg-[#fff8e6] border-[#c9a24a] ring-1 ring-[#c9a24a]/35 shadow-xs'
           : isDone
           ? 'bg-white/80 border-slate-200'
           : 'bg-white border-slate-200/90 hover:border-[#c9a24a]/60'
@@ -67,14 +67,14 @@ export const SlimDocumentRow = ({
         <div className="min-w-0 flex-1 flex flex-col gap-0.5">
           <div className="flex items-center gap-1.5 flex-wrap">
             {typeLabel && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#c9a24a]/15 text-[#8c6b1f] border border-[#c9a24a]/25 whitespace-nowrap">
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#c9a24a]/15 text-[#8c6b1f] border border-[#c9a24a]/25 whitespace-nowrap">
                 {typeLabel}
               </span>
             )}
             {domains.map((d) => (
               <span
                 key={d.uuid || d.title}
-                className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 whitespace-nowrap"
+                className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 whitespace-nowrap"
               >
                 {d.title}
               </span>
@@ -89,7 +89,7 @@ export const SlimDocumentRow = ({
             ))}
             {statusLabel && (
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${
+                className={`text-[10px] font-semibold px-2 py-0.5 rounded-md whitespace-nowrap ${
                   isDone ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                 }`}
               >
@@ -98,13 +98,13 @@ export const SlimDocumentRow = ({
             )}
             {formattedDate && (
               <span className="text-[11px] text-slate-400 font-mono tabular-nums whitespace-nowrap">
-                {formattedDate}
+                <bdi dir="ltr">{formattedDate}</bdi>
               </span>
             )}
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2.5 min-w-0">
-            <h3 className="font-bold text-sm text-[#0f1c3c] font-serif truncate">
+            <h3 className="font-semibold text-sm text-[#0f1c3c] font-serif truncate">
               {title}
             </h3>
             {description && (
@@ -119,12 +119,28 @@ export const SlimDocumentRow = ({
         <div className="flex items-center gap-1.5 shrink-0">
           {actionExtra}
 
+          {shareUrl && mode === 'document' && (
+            <button
+              type="button"
+              onClick={handleCopyLinkClick}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border whitespace-nowrap ${
+                copiedLink
+                  ? 'bg-emerald-600 text-white border-emerald-700'
+                  : 'bg-slate-100 hover:bg-slate-200 text-[#0f1c3c] border-slate-200 hover:border-[#c9a24a]'
+              }`}
+              title="העתקת קישור ישיר לשיתוף"
+            >
+              {copiedLink ? <Check className="w-3.5 h-3.5 text-white" /> : <Link2 className="w-3.5 h-3.5 text-[#8c6b1f]" />}
+              <span>{copiedLink ? 'הועתק!' : 'העתק קישור'}</span>
+            </button>
+          )}
+
           {mode === 'document' && (
             <>
               <button
                 type="button"
                 onClick={() => setShowPdfModal(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer border whitespace-nowrap bg-slate-100 hover:bg-slate-200 text-[#0f1c3c] border-slate-200"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer border whitespace-nowrap bg-slate-100 hover:bg-slate-200 text-[#0f1c3c] border-slate-200"
               >
                 <Eye className="w-3.5 h-3.5 text-[#8c6b1f]" />
                 <span>צפייה</span>

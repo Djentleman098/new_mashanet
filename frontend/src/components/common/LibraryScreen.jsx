@@ -28,6 +28,15 @@ export const LibraryScreen = ({
   const [selectedSubjects, setSelectedSubjects] = useState([]);
   const [selectedDocType, setSelectedDocType] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [highlightedId, setHighlightedId] = useState(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const targetId = params.get('id');
+    if (targetId) {
+      setHighlightedId(targetId);
+    }
+  }, []);
 
   const fetchLibraryData = useCallback(async () => {
     setLoading(true);
@@ -77,6 +86,8 @@ export const LibraryScreen = ({
         item.description,
         item.technical_title,
         item.document_type_title,
+        item.category_title,
+        item.author,
         subjectsStr,
         domainsStr
       );
@@ -91,6 +102,19 @@ export const LibraryScreen = ({
     selectedSubjects.length > 0 ||
     selectedDocType !== 'all' ||
     Boolean(searchTerm.trim());
+
+  useEffect(() => {
+    if (!loading && items.length > 0 && highlightedId) {
+      const el = document.getElementById(`doc-row-${highlightedId}`);
+      if (el) {
+        setTimeout(() => {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 220);
+      }
+    }
+  }, [loading, items, highlightedId]);
+
+  const viewKey = screenId === 'screen_hatmaa' || screenId === 'hatmaa' ? 'hatmaa' : 'torah';
 
   return (
     <div className={`${wrapperClass} w-full`} dir="rtl">
@@ -129,9 +153,9 @@ export const LibraryScreen = ({
                     className={`pk-f cursor-pointer ${isSelected ? 'border-[#c9a24a] bg-[#fbfaf6]' : ''}`}
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <span className="font-extrabold text-base text-[#0f1c3c]">{dom.title}</span>
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#c9a24a]/20 text-[#8c6b1f] tabular-nums">
-                        {count} {itemNoun}
+                      <span className="font-bold text-base text-[#0f1c3c]">{dom.title}</span>
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#c9a24a]/20 text-[#8c6b1f] tabular-nums">
+                        <bdi dir="ltr">{count}</bdi> {itemNoun}
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 line-clamp-2">
@@ -207,6 +231,7 @@ export const LibraryScreen = ({
               {filteredItems.map((item) => (
                 <SlimDocumentRow
                   key={item.uuid}
+                  id={`doc-row-${item.uuid}`}
                   item={item}
                   title={item.title}
                   description={item.description}
@@ -216,6 +241,8 @@ export const LibraryScreen = ({
                   date={item.document_date}
                   domainFallback={item.domains?.[0]?.title || domainFallback}
                   mode="document"
+                  isHighlighted={highlightedId === item.uuid}
+                  shareUrl={`${window.location.origin}${window.location.pathname}?view=${viewKey}&id=${item.uuid}`}
                 />
               ))}
             </div>

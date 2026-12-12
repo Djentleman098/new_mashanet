@@ -7,8 +7,8 @@ import { AcaInspectionBoard } from '../components/tacharut/AcaInspectionBoard';
 export const TacharutPage = () => {
   const leagueVisual = (
     <div className="pk-hero-vis flex items-center justify-center" aria-hidden="true">
-      <div className="w-44 h-44 rounded-3xl bg-gradient-to-br from-[#1b2557] to-[#0f1c3c] border-2 border-[#c9a24a] shadow-2xl flex flex-col items-center justify-center p-4 text-center">
-        <Trophy className="w-16 h-16 text-[#e2c27a]" />
+      <div className="w-36 h-36 rounded-2xl bg-[#0f1c3c] border border-[#c9a24a]/60 shadow-lg flex flex-col items-center justify-center p-4 text-center">
+        <Trophy className="w-14 h-14 text-[#e2c27a]" />
       </div>
     </div>
   );
@@ -23,7 +23,7 @@ export const TacharutPage = () => {
         />
       </div>
 
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 space-y-6">
+      <div className="max-w-[1540px] mx-auto px-2 sm:px-4 space-y-6">
         {/* 1. גרף עמודות היררכי לציוני יחידות */}
         <HierarchicalUnitsChart />
 

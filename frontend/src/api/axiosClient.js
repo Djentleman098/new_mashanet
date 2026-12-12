@@ -70,6 +70,19 @@ const createApiClient = () => {
     },
   });
 
+  // Request interceptor to pass simulated Windows / IWA username if set in dev mode
+  axiosInstance.interceptors.request.use((config) => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const devUser = window.localStorage.getItem('mashanet_dev_user');
+        if (devUser) {
+          config.headers['x-client-username'] = devUser;
+        }
+      }
+    } catch (e) {}
+    return config;
+  });
+
   // Response interceptor for error handling
   axiosInstance.interceptors.response.use(
     (response) => response,
@@ -427,11 +440,46 @@ export const api = {
     /**
      * Query the global search index
      * @param {string} searchTerm - Search query
-     * @returns {Promise<Object[]>} Search results
+     * @returns {Promise<Object[]>} Search results array
      */
     async query(searchTerm) {
       if (!searchTerm || !searchTerm.trim()) return [];
       const res = await apiClient.get('/search', { params: { q: searchTerm } });
+      if (Array.isArray(res.data)) return res.data;
+      if (Array.isArray(res.data?.results)) return res.data.results;
+      if (Array.isArray(res.data?.items)) return res.data.items;
+      return [];
+    },
+  },
+
+  // ================= 6. USAGE & ACTIVITY LOGS =================
+  activity: {
+    /**
+     * Log user activity (session_start or page_view)
+     * @param {string} actionType - 'session_start' | 'page_view'
+     * @param {string} pageName - Page / view identifier
+     * @param {string} details - Optional metadata
+     */
+    async log(actionType, pageName = '', details = '') {
+      try {
+        const res = await apiClient.post('/auth/activity', {
+          action_type: actionType,
+          page_name: pageName,
+          details,
+        });
+        return res.data;
+      } catch {
+        // Logging should be non-blocking for user experience
+        return null;
+      }
+    },
+
+    /**
+     * Get recent activity logs for auditing
+     * @param {number} limit - Maximum rows to retrieve
+     */
+    async getRecent(limit = 100) {
+      const res = await apiClient.get('/auth/activity', { params: { limit } });
       return res.data;
     },
   },

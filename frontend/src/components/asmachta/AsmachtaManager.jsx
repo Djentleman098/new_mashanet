@@ -275,7 +275,7 @@ export const AsmachtaManager = ({
               <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
-                className="px-5 py-2.5 bg-gradient-to-r from-[#1b2557] to-[#0f1c3c] hover:from-[#22336b] hover:to-[#172a59] text-[#e2c27a] rounded-xl text-xs font-black border-2 border-[#c9a24a] shadow-md cursor-pointer transition-all flex items-center gap-1.5"
+                className="px-4 py-2 bg-[#0f1c3c] hover:bg-[#172a59] text-[#e2c27a] rounded-lg text-xs font-semibold border border-[#c9a24a] shadow-xs cursor-pointer transition-colors duration-150 flex items-center gap-1.5"
               >
                 + פרסום תקלה/השבתה
               </button>
@@ -284,7 +284,7 @@ export const AsmachtaManager = ({
 
           <div className="pk-head">
             <div className="pk-count" aria-live="polite">
-              נמצאו <b>{filteredItems.length}</b> אסמכתאות
+              נמצאו <b><bdi dir="ltr">{filteredItems.length}</bdi></b> אסמכתאות
             </div>
             {(selectedCat !== 'all' || selectedStatus !== 'all' || selectedSystem !== 'all' || searchTerm) && (
               <button
@@ -311,7 +311,7 @@ export const AsmachtaManager = ({
                 return (
                   <div
                     key={item.uuid}
-                    className={`as-it bg-white border rounded-2xl p-6 shadow-sm transition-all ${
+                    className={`as-it bg-white border rounded-xl p-5 shadow-2xs transition-colors duration-150 ${
                       isDone
                         ? 'border-slate-200 opacity-80'
                         : 'border-[#c9a24a]/30 hover:border-[#c9a24a]'
@@ -320,7 +320,7 @@ export const AsmachtaManager = ({
                     <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
                       <div className="flex items-center gap-2">
                         <span
-                          className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
                             itemType.includes('השבתה')
                               ? 'bg-amber-100 text-amber-900 border border-amber-300'
                               : 'bg-amber-50 text-amber-950 border border-amber-300/80'
@@ -328,13 +328,13 @@ export const AsmachtaManager = ({
                         >
                           {itemType}
                         </span>
-                        <span className="font-mono text-xs font-bold text-slate-400">
+                        <span className="font-mono text-xs font-semibold text-slate-400">
                           {item.uuid ? `תוב״ם/2026/${item.uuid.slice(0, 4)}` : 'תוב״ם/2026/101'}
                         </span>
                       </div>
 
                       <span
-                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
                           isDone
                             ? 'bg-slate-200 text-slate-700'
                             : 'bg-emerald-100 text-emerald-800 border border-emerald-300'

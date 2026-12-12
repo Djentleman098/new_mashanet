@@ -1,14 +1,14 @@
 import React from 'react';
-import { Images, Shield, Compass, Target, Award, Sparkles, Heart } from 'lucide-react';
+import { Images, Shield, Compass, Target, Award, TrendingUp, Heart } from 'lucide-react';
 
 export const HomePage = ({ onNavigate }) => {
   return (
     <div className="home-page-container w-full space-y-8 py-4" dir="rtl">
       {/* 1. ייעוד וחזון חיל משאבי האנוש - עיצוב יוקרתי ומותאם לשפת המערכת */}
-      <section id="mission" className="max-w-[1140px] mx-auto px-4 sm:px-6">
-        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#121c45] via-[#0d1638] to-[#070c22] border-2 border-[#c9a24a]/50 shadow-2xl p-6 sm:p-10">
+      <section id="mission" className="max-w-[1540px] mx-auto px-2 sm:px-4">
+        <div className="relative rounded-2xl overflow-hidden bg-[#0d1638] border border-[#c9a24a]/40 shadow-xl p-6 sm:p-8">
           {/* Watermark seal background */}
-          <div className="absolute left-[-20px] top-1/2 -translate-y-1/2 pointer-events-none opacity-[0.08] max-w-[320px]">
+          <div className="absolute start-[-20px] top-1/2 -translate-y-1/2 pointer-events-none opacity-[0.07] max-w-[320px]">
             <img
               src="/img/hr-corps-seal-v4.jpg"
               alt=""
@@ -18,32 +18,32 @@ export const HomePage = ({ onNavigate }) => {
 
           <div className="relative z-10 space-y-6">
             {/* Header Badge & Title */}
-            <div className="text-center sm:text-right space-y-2">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#c9a24a]/15 text-[#e2c27a] border border-[#c9a24a]/30 text-xs font-bold shadow-xs">
+            <div className="text-center sm:text-start space-y-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#c9a24a]/15 text-[#e2c27a] border border-[#c9a24a]/30 text-xs font-semibold">
                 <Compass className="w-3.5 h-3.5 text-[#c9a24a]" />
                 <span>מצפן החיל והערכים</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white font-serif tracking-tight">
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white font-serif">
                 ייעוד החיל והחזון
               </h2>
-              <div className="w-24 h-1 bg-gradient-to-r from-[#c9a24a] to-transparent rounded-full mx-auto sm:mx-0" />
+              <div className="w-20 h-0.5 bg-[#c9a24a] rounded-full mx-auto sm:ms-0" />
             </div>
 
             {/* Two Primary Pillars: הייעוד המבצעי & החזון לעתיד */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 pt-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 pt-1">
               {/* Mission Pillar Card */}
-              <div className="relative rounded-2xl bg-white/[0.07] hover:bg-white/[0.11] backdrop-blur-md border border-[#c9a24a]/35 hover:border-[#c9a24a]/70 p-6 sm:p-7 transition-all flex flex-col justify-between group shadow-lg">
+              <div className="relative rounded-xl bg-[#132048] hover:bg-[#18295c] border border-[#c9a24a]/30 p-6 transition-colors duration-150 flex flex-col justify-between group shadow-md">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-[#c9a24a]/25 text-[#fde68a] border border-[#c9a24a]/40 font-mono">
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-[#c9a24a]/20 text-[#fde68a] border border-[#c9a24a]/30 font-mono">
                       הייעוד המבצעי
                     </span>
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#1b2557] to-[#0f1c3c] border border-[#c9a24a]/60 text-[#e2c27a] flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
-                      <Target className="w-5 h-5 text-[#c9a24a]" />
+                    <div className="w-9 h-9 rounded-lg bg-[#0f1c3c] border border-[#c9a24a]/50 text-[#e2c27a] flex items-center justify-center shadow-xs">
+                      <Target className="w-4 h-4 text-[#c9a24a]" />
                     </div>
                   </div>
 
-                  <h3 className="text-xl sm:text-2xl font-black text-white font-serif group-hover:text-[#fde68a] transition-colors">
+                  <h3 className="text-lg sm:text-xl font-bold text-white font-serif group-hover:text-[#fde68a] transition-colors">
                     מיצוי מיטבי של המשאב האנושי בצה״ל
                   </h3>
 
@@ -52,7 +52,7 @@ export const HomePage = ({ onNavigate }) => {
                   </p>
                 </div>
 
-                <div className="pt-4 mt-4 border-t border-white/10 flex items-center gap-2 flex-wrap text-[11px] font-bold text-[#e2c27a]">
+                <div className="pt-4 mt-4 border-t border-white/10 flex items-center gap-2 flex-wrap text-[11px] font-semibold text-[#e2c27a]">
                   <span className="px-2 py-0.5 rounded-md bg-white/10">כשירות וכוח אדם</span>
                   <span className="px-2 py-0.5 rounded-md bg-white/10">מעטפת הפרט</span>
                   <span className="px-2 py-0.5 rounded-md bg-white/10">חוסן הלוחמים</span>
@@ -60,18 +60,18 @@ export const HomePage = ({ onNavigate }) => {
               </div>
 
               {/* Vision Pillar Card */}
-              <div className="relative rounded-2xl bg-white/[0.07] hover:bg-white/[0.11] backdrop-blur-md border border-[#c9a24a]/35 hover:border-[#c9a24a]/70 p-6 sm:p-7 transition-all flex flex-col justify-between group shadow-lg">
+              <div className="relative rounded-xl bg-[#132048] hover:bg-[#18295c] border border-[#c9a24a]/30 p-6 transition-colors duration-150 flex flex-col justify-between group shadow-md">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-[#1b2557]/80 text-[#e2c27a] border border-[#c9a24a]/40 font-mono">
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-[#1b2557] text-[#e2c27a] border border-[#c9a24a]/30 font-mono">
                       החזון לעתיד
                     </span>
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#1b2557] to-[#0f1c3c] border border-[#c9a24a]/60 text-[#e2c27a] flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
-                      <Sparkles className="w-5 h-5 text-[#c9a24a]" />
+                    <div className="w-9 h-9 rounded-lg bg-[#0f1c3c] border border-[#c9a24a]/50 text-[#e2c27a] flex items-center justify-center shadow-xs">
+                      <TrendingUp className="w-4 h-4 text-[#c9a24a]" />
                     </div>
                   </div>
 
-                  <h3 className="text-xl sm:text-2xl font-black text-white font-serif group-hover:text-[#fde68a] transition-colors">
+                  <h3 className="text-lg sm:text-xl font-bold text-white font-serif group-hover:text-[#fde68a] transition-colors">
                     חיל מוביל, חדשני, יוזם וטכנולוגי
                   </h3>
 
@@ -80,7 +80,7 @@ export const HomePage = ({ onNavigate }) => {
                   </p>
                 </div>
 
-                <div className="pt-4 mt-4 border-t border-white/10 flex items-center gap-2 flex-wrap text-[11px] font-bold text-[#e2c27a]">
+                <div className="pt-4 mt-4 border-t border-white/10 flex items-center gap-2 flex-wrap text-[11px] font-semibold text-[#e2c27a]">
                   <span className="px-2 py-0.5 rounded-md bg-white/10">טרנספורמציה דיגיטלית</span>
                   <span className="px-2 py-0.5 rounded-md bg-white/10">משא״ן 360</span>
                   <span className="px-2 py-0.5 rounded-md bg-white/10">מצוינות באנשים</span>
@@ -88,11 +88,11 @@ export const HomePage = ({ onNavigate }) => {
               </div>
             </div>
 
-            {/* Core Values Strip (מוכן לתוכן עתידי) */}
-            <div className="pt-3 border-t border-white/15">
+            {/* Core Values Strip */}
+            <div className="pt-2 border-t border-white/10">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3 rounded-xl bg-black/30 border border-white/10 flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[#c9a24a]/20 text-[#e2c27a] flex items-center justify-center shrink-0">
+                <div className="p-3 rounded-lg bg-black/25 border border-white/10 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-md bg-[#c9a24a]/20 text-[#e2c27a] flex items-center justify-center shrink-0">
                     <Heart className="w-4 h-4" />
                   </div>
                   <div>
@@ -101,8 +101,8 @@ export const HomePage = ({ onNavigate }) => {
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-black/30 border border-white/10 flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[#c9a24a]/20 text-[#e2c27a] flex items-center justify-center shrink-0">
+                <div className="p-3 rounded-lg bg-black/25 border border-white/10 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-md bg-[#c9a24a]/20 text-[#e2c27a] flex items-center justify-center shrink-0">
                     <Shield className="w-4 h-4" />
                   </div>
                   <div>
@@ -111,8 +111,8 @@ export const HomePage = ({ onNavigate }) => {
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-black/30 border border-white/10 flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[#c9a24a]/20 text-[#e2c27a] flex items-center justify-center shrink-0">
+                <div className="p-3 rounded-lg bg-black/25 border border-white/10 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-md bg-[#c9a24a]/20 text-[#e2c27a] flex items-center justify-center shrink-0">
                     <Award className="w-4 h-4" />
                   </div>
                   <div>
@@ -124,20 +124,6 @@ export const HomePage = ({ onNavigate }) => {
             </div>
           </div>
         </div>
-      </section>
-
-      {/* 2. קישור מעבר לגלריית התמונות וההווי החיילי */}
-      <section id="gallery-link" className="max-w-[1140px] mx-auto px-4 sm:px-6 pb-4 flex justify-center">
-        <button
-          type="button"
-          onClick={() => onNavigate('gallery')}
-          className="inline-flex items-center gap-3 px-8 py-4 rounded-2xl bg-gradient-to-r from-[#1b2557] to-[#0f1c3c] hover:from-[#243577] hover:to-[#172a59] text-[#e2c27a] border-2 border-[#c9a24a] text-sm font-black shadow-xl hover:shadow-2xl transition-all cursor-pointer group"
-          title='גלריית חיל המשא"ן'
-        >
-          <Images className="w-5 h-5 text-[#c9a24a] group-hover:scale-110 transition-transform" />
-          <span>גלריית חיל המשא"ן</span>
-          <span className="text-sm group-hover:-translate-x-1.5 transition-transform">←</span>
-        </button>
       </section>
     </div>
   );

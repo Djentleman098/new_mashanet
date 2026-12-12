@@ -83,7 +83,7 @@ export const HierarchicalUnitsChart = () => {
             <BarChart3 className="w-4 h-4" />
             <span>ליגת המשא״ן · מדד מצוינות היררכי ({currentLevelLabel})</span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-[#0f1c3c] font-serif">
+          <h2 className="text-xl sm:text-2xl font-bold text-[#0f1c3c] font-serif">
             דירוג ציונים לפי יחידות
           </h2>
         </div>
@@ -92,7 +92,7 @@ export const HierarchicalUnitsChart = () => {
         <div className="flex items-center gap-5 text-xs border-t md:border-t-0 pt-3 md:pt-0 border-slate-200">
           <div>
             <span className="text-slate-500 block">ממוצע רמה</span>
-            <b className="text-base font-black text-[#0f1c3c] font-mono tabular-nums">{avgScore}</b>
+            <b className="text-base font-bold text-[#0f1c3c] font-mono tabular-nums"><bdi dir="ltr">{avgScore}</bdi></b>
           </div>
           <div className="h-7 w-px bg-slate-200" aria-hidden="true" />
           <div>
@@ -208,17 +208,17 @@ export const HierarchicalUnitsChart = () => {
                   }`}
                 >
                   {/* Score Value Above Bar */}
-                  <div className="mb-1.5 text-center transition-transform duration-150 group-hover:-translate-y-0.5">
-                    <span className="block text-xs sm:text-sm font-black font-mono tabular-nums text-[#0f1c3c]">
-                      {Number(node.score || 0).toFixed(1)}
+                  <div className="mb-1.5 text-center transition-transform duration-150">
+                    <span className="block text-xs sm:text-sm font-bold font-mono tabular-nums text-[#0f1c3c]">
+                      <bdi dir="ltr">{Number(node.score || 0).toFixed(1)}</bdi>
                     </span>
                     {node.delta && (
                       <span
-                        className={`text-[10px] font-mono tabular-nums font-bold ${
+                        className={`text-[10px] font-mono tabular-nums font-semibold ${
                           String(node.delta).startsWith('-') ? 'text-red-600' : 'text-emerald-700'
                         }`}
                       >
-                        {node.delta}
+                        <bdi dir="ltr">{node.delta}</bdi>
                       </span>
                     )}
                   </div>

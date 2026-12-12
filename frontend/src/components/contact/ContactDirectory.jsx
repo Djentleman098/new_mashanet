@@ -63,19 +63,19 @@ export const ContactDirectory = () => {
             <Phone className="w-4 h-4" />
             <span>ספר טלפונים חילי · אזרחי ומטכ״לי</span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-[#0f1c3c] font-serif">
+          <h2 className="text-xl sm:text-2xl font-bold text-[#0f1c3c] font-serif">
             טלפונים ומוקדי סיוע בחיל המשא״ן
           </h2>
         </div>
 
         <div className="relative w-full md:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute right-3 top-2.5 pointer-events-none" />
+          <Search className="w-4 h-4 text-slate-400 absolute start-3 top-2.5 pointer-events-none" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="חיפוש מוקד, מדור או מספר טלפון..."
-            className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#c9a24a] rounded-xl pr-9 pl-3 py-2 text-xs text-[#0f1c3c] outline-none"
+            className="w-full bg-[#F8FAFC] border border-slate-300 focus:border-[#c9a24a] rounded-lg ps-9 pe-3 py-1.5 text-xs text-[#0f1c3c] outline-none"
           />
         </div>
       </div>
@@ -137,19 +137,19 @@ export const ContactDirectory = () => {
                   <span className="text-slate-500 font-medium">טלפון:</span>
                   <a
                     href={`tel:${(contact.phone_number || '').replace(/[^0-9*]/g, '')}`}
-                    className="font-black font-mono tabular-nums text-[#0f1c3c] hover:text-[#8c6b1f] inline-flex items-center gap-1.5"
+                    className="font-bold font-mono tabular-nums text-[#0f1c3c] hover:text-[#8c6b1f] inline-flex items-center gap-1.5"
                     dir="ltr"
                   >
                     <Phone className="w-3.5 h-3.5 text-[#c9a24a]" />
-                    <span>{contact.phone_number}</span>
+                    <span><bdi dir="ltr">{contact.phone_number}</bdi></span>
                   </a>
                 </div>
 
                 {contact.matkal_ext && (
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 font-medium">שלוחה מטכ״לית:</span>
-                    <span className="font-bold font-mono tabular-nums text-slate-700" dir="ltr">
-                      {contact.matkal_ext}
+                    <span className="font-semibold font-mono tabular-nums text-slate-700" dir="ltr">
+                      <bdi dir="ltr">{contact.matkal_ext}</bdi>
                     </span>
                   </div>
                 )}

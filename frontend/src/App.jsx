@@ -7,6 +7,7 @@ import { HeroBanner } from './components/HeroBanner';
 import { Footer } from './components/Footer';
 import { UpdatesFeedWidget } from './components/home/UpdatesFeedWidget';
 import { BackToHomeBar } from './components/common/BackToHomeBar';
+import { api } from './api/axiosClient';
 
 // עמודי המערכת מתיקיית pages
 import { HomePage } from './pages/HomePage';
@@ -65,11 +66,48 @@ export default function App() {
 
   // ניהול ניווט מרכזי וראוטר
   const [currentView, setCurrentView] = useState(initialRoute.view);
+  const [currentUser, setCurrentUser] = useState(null);
   const [maarachotState, setMaarachotState] = useState({
     tab: initialRoute.tab,
     cat: initialRoute.cat,
     incidentId: initialRoute.incident,
   });
+
+  // טעינת פרטי המשתמש המחובר מהשרת / דפדפן
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const info = await api.auth.getMe();
+        if (mounted && info) {
+          setCurrentUser(info);
+        }
+      } catch {
+        if (mounted) {
+          setCurrentUser({ username: 'אורח', roles: [] });
+        }
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // ניטור שימושיות 1: כניסה לאתר (התחלת סשן) - פעם אחת בכל סשן דפדפן
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sessionKey = 'mashanet_session_logged';
+      if (!sessionStorage.getItem(sessionKey)) {
+        sessionStorage.setItem(sessionKey, '1');
+        api.activity.log('session_start', initialRoute.view, 'התחלת סשן משתמש באתר');
+      }
+    }
+  }, [initialRoute.view]);
+
+  // ניטור שימושיות 2: מעבר וכניסה לכל אחד מעמודי האתר
+  useEffect(() => {
+    api.activity.log('page_view', currentView, `כניסה לעמוד ${currentView}`);
+  }, [currentView]);
 
   const activeContextKey = useMemo(() => {
     return VIEW_TO_CONTEXT[currentView] || null;
@@ -107,6 +145,7 @@ export default function App() {
         currentView={currentView}
         activeTabId={activeContextKey}
         onNavigate={handleNavigate}
+        currentUser={currentUser}
       />
 
       {/* באנר חיפוש ראשי עם במת תלת-ממד - מופיע במסך הראשי בלבד */}
@@ -122,11 +161,11 @@ export default function App() {
         )}
 
         {currentView === 'admin' ? (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="max-w-[1560px] mx-auto px-2 sm:px-4 lg:px-6 py-6">
             <AdminPage />
           </div>
         ) : (
-          <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 flex flex-col lg:flex-row gap-6 items-start">
+          <div className="max-w-[1560px] mx-auto px-2 sm:px-4 lg:px-6 flex flex-col lg:flex-row gap-6 items-start">
             {/* לוח עדכונים בצד ימין (RTL: איבר ראשון בשורת flex מופיע מימין) */}
             {showUpdatesSidebar && (
               <div

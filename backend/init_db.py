@@ -45,7 +45,7 @@ def init_database(admin_username=None, seed_data=False):
 
     # Ensure required columns exist on all tables
     with get_db_connection() as conn:
-        for tbl in ('system_versions', 'references', 'contact'):
+        for tbl in ('system_versions', 'references', 'contact', 'commander_message'):
             cols = {r[0] for r in conn.execute(f'describe "{tbl}"').fetchall()}
             if tbl in ('system_versions', 'references') and 'file_path' not in cols:
                 conn.execute(f'alter table "{tbl}" add column file_path varchar')
@@ -54,6 +54,28 @@ def init_database(admin_username=None, seed_data=False):
                     conn.execute('alter table "contact" add column category varchar')
                 if 'matkal_ext' not in cols:
                     conn.execute('alter table "contact" add column matkal_ext varchar')
+            if tbl == 'commander_message':
+                if 'display_mode' not in cols:
+                    conn.execute('alter table "commander_message" add column display_mode varchar default \'text\'')
+
+    # Initialize all standard system and branch roles
+    ALL_ROLES = [
+        'admin',
+        'מנהלן',
+        'ענף תוה"ד',
+        'ענף תוב"ם',
+        'ענף כ"א',
+        'ענף ביקורת אכ"א',
+        'בה"ד 11',
+        'רמ"ד הו"ב',
+        'read_only',
+    ]
+    with get_db_connection() as conn:
+        for r in ALL_ROLES:
+            conn.execute(
+                'insert into role (role) select ? where not exists (select 1 from role where role=? and deleted_at is null)',
+                [r, r]
+            )
 
     # Initialize admin if specified or if DEV_USERNAME configured
     effective_admin = admin_username or DEV_USERNAME
@@ -61,27 +83,46 @@ def init_database(admin_username=None, seed_data=False):
         print(f"Creating admin user: {effective_admin}")
         with get_db_connection() as conn:
             try:
-                for role in ('admin', 'read_only'):
-                    conn.execute(
-                        'insert into role (role) select ? where not exists (select 1 from role where role=? and deleted_at is null)',
-                        [role, role]
-                    )
-                admin_role_uuid = conn.execute(
-                    'select uuid from role where role=? and deleted_at is null', ['admin']
-                ).fetchone()
-                if admin_role_uuid:
-                    conn.execute(
-                        """insert into auth (username, role_uuid)
-                           select ?, ? where not exists (
-                               select 1 from auth a
-                               where lower(a.username)=lower(?) and a.role_uuid=? and a.deleted_at is null
-                           )""",
-                        [effective_admin, admin_role_uuid[0], effective_admin, admin_role_uuid[0]]
-                    )
-                print(f"Admin user '{effective_admin}' initialized with admin role")
+                for role_name in ('admin', 'מנהלן'):
+                    admin_role_uuid = conn.execute(
+                        'select uuid from role where role=? and deleted_at is null', [role_name]
+                    ).fetchone()
+                    if admin_role_uuid:
+                        conn.execute(
+                            """insert into auth (username, role_uuid)
+                               select ?, ? where not exists (
+                                   select 1 from auth a
+                                   where lower(a.username)=lower(?) and a.role_uuid=? and a.deleted_at is null
+                               )""",
+                            [effective_admin, admin_role_uuid[0], effective_admin, admin_role_uuid[0]]
+                        )
+                print(f"Admin user '{effective_admin}' initialized with admin and מנהלן roles")
             except Exception as e:
                 print(f"ERROR: Failed to create admin user: {e}")
                 return False
+
+    # Seed branch sample users for seamless local IWA testing
+    BRANCH_TEST_USERS = [
+        ('s8638260', 'ענף תוה"ד'),
+        ('tohad_user', 'ענף תוה"ד'),
+        ('tovam_user', 'ענף תוב"ם'),
+        ('ka_user', 'ענף כ"א'),
+        ('aka_user', 'ענף ביקורת אכ"א'),
+        ('bahad11_user', 'בה"ד 11'),
+        ('hov_user', 'רמ"ד הו"ב'),
+    ]
+    with get_db_connection() as conn:
+        for u, r_name in BRANCH_TEST_USERS:
+            r_uuid = conn.execute('select uuid from role where role=? and deleted_at is null', [r_name]).fetchone()
+            if r_uuid:
+                conn.execute(
+                    """insert into auth (username, role_uuid)
+                       select ?, ? where not exists (
+                           select 1 from auth a
+                           where lower(a.username)=lower(?) and a.role_uuid=? and a.deleted_at is null
+                       )""",
+                    [u, r_uuid[0], u, r_uuid[0]]
+                )
 
     print('Database initialization completed successfully')
 

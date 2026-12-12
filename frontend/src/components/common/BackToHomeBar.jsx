@@ -7,7 +7,7 @@ export const BackToHomeBar = ({ onGoHome }) => {
       <button
         type="button"
         onClick={onGoHome}
-        className="inline-flex items-center gap-2 px-4 py-1.5 bg-white hover:bg-[#faeed0]/60 text-[#0f1c3c] border border-slate-300 hover:border-[#c9a24a] rounded-full text-xs font-bold cursor-pointer transition-all shadow-2xs"
+        className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white hover:bg-[#faeed0]/60 text-[#0f1c3c] border border-slate-300 hover:border-[#c9a24a] rounded-lg text-xs font-semibold cursor-pointer transition-colors duration-150 shadow-2xs"
       >
         <ArrowRight className="w-3.5 h-3.5 text-[#8c6b1f]" />
         <span>חזרה לעמוד הראשי</span>

@@ -81,5 +81,64 @@ TABLES = (
     'document_domain', 'reference_types', 'references', 'reference_subject',
     'reference_domain', 'system_versions', 'system_version_subject', 'system_version_document',
     'units', 'assessments', 'reviews', 'league_scores',
-    'segal_dashboards', 'gallery_subjects', 'gallery_images', 'moreshet_articles'
+    'segal_dashboards', 'gallery_subjects', 'gallery_images', 'moreshet_articles',
+    'usage_logs'
 )
+
+# Role-Based Access Control (RBAC) Permissions Matrix
+# Maps organizational roles to the tables and entities they are authorized to manage / edit
+ROLE_PERMISSIONS = {
+    'מנהלן': ['*'],
+    'admin': ['*'],
+    'ענף תוה"ד': [
+        'updates',
+        'commander_message',
+        'documents_torah',
+        'documents_tachkirim',
+        'reviews',
+        'moreshet_articles',
+        'documents',
+    ],
+    'ענף תוב"ם': [
+        'links',
+        'updates',
+        'documents_hadracha',
+        'references',
+        'system_versions',
+        'league_scores',
+        'contact',
+        'gallery_images',
+        'documents',
+    ],
+    'ענף כ"א': [
+        'updates',
+        'documents_segal',
+        'segal_dashboards',
+        'documents',
+    ],
+    'ענף ביקורת אכ"א': [
+        'updates',
+        'assessments',
+    ],
+    'בה"ד 11': [
+        'updates',
+        'moreshet_articles',
+    ],
+    'רמ"ד הו"ב': [
+        'documents_tachkirim',
+        'reviews',
+        'documents',
+    ],
+}
+
+# Physical database tables for virtual section tables
+VIRTUAL_TO_PHYSICAL_TABLE = {
+    'documents_torah': 'documents',
+    'documents_hadracha': 'documents',
+    'documents_segal': 'documents',
+    'documents_tachkirim': 'documents',
+}
+
+# Administrative tables strictly reserved for admin / מנהלן
+ADMIN_ONLY_TABLES = {'auth', 'role', 'usage_logs', 'visits'}
+

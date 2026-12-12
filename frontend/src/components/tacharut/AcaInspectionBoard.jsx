@@ -111,43 +111,43 @@ export const AcaInspectionBoard = () => {
             <FileCheck2 className="w-4 h-4" />
             <span>ענף ביקורת אכ״א · סיכום ממצאים וסיווג יחידות</span>
           </div>
-          <h2 className="text-lg sm:text-xl font-black text-[#0f1c3c] font-serif">
+          <h2 className="text-lg sm:text-xl font-bold text-[#0f1c3c] font-serif">
             ביקורת אכ״א — התפלגות יחידות לפי תוצאה
           </h2>
         </div>
 
         {/* Summary Counters */}
         <div className="flex items-center gap-4 text-xs tabular-nums flex-wrap">
-          <div className="flex items-center gap-1.5 text-emerald-800 font-bold">
+          <div className="flex items-center gap-1.5 text-emerald-800 font-semibold">
             <Award className="w-4 h-4" />
-            <span>לחיוב: {counts['ביקורת לחיוב']}</span>
+            <span>לחיוב: <bdi dir="ltr">{counts['ביקורת לחיוב']}</bdi></span>
           </div>
           <span className="text-slate-300" aria-hidden="true">|</span>
-          <div className="flex items-center gap-1.5 text-sky-800 font-bold">
+          <div className="flex items-center gap-1.5 text-sky-800 font-semibold">
             <ShieldCheck className="w-4 h-4" />
-            <span>תקינה: {counts['ביקורת תקינה']}</span>
+            <span>תקינה: <bdi dir="ltr">{counts['ביקורת תקינה']}</bdi></span>
           </div>
           <span className="text-slate-300" aria-hidden="true">|</span>
-          <div className="flex items-center gap-1.5 text-red-800 font-bold">
+          <div className="flex items-center gap-1.5 text-red-800 font-semibold">
             <AlertTriangle className="w-4 h-4" />
-            <span>לשלילה: {counts['ביקורת לשלילה']}</span>
+            <span>לשלילה: <bdi dir="ltr">{counts['ביקורת לשלילה']}</bdi></span>
           </div>
         </div>
       </div>
 
-      {/* Filters Toolbar (ללא התנגשות בין הכפתורים לדרופ-דאון קומפקטי) */}
+      {/* Filters Toolbar */}
       <div className="px-4 sm:px-6 py-3 bg-[#F8FAFC] border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           <button
             type="button"
             onClick={() => setSelectedStatus('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer whitespace-nowrap tabular-nums ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
               selectedStatus === 'all'
                 ? 'bg-[#0f1c3c] text-[#e2c27a] border-[#c9a24a] shadow-xs'
                 : 'bg-white text-slate-700 border-slate-300 hover:border-[#c9a24a]'
             }`}
           >
-            כל היחידות ({counts.all})
+            כל היחידות (<bdi dir="ltr">{counts.all}</bdi>)
           </button>
 
           {(['ביקורת לחיוב', 'ביקורת תקינה', 'ביקורת לשלילה']).map((statusKey) => {
@@ -159,14 +159,14 @@ export const AcaInspectionBoard = () => {
                 key={statusKey}
                 type="button"
                 onClick={() => setSelectedStatus(statusKey)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums ${
                   isActive
                     ? cfg.activeTabClass
                     : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                <span>{cfg.label} ({counts[statusKey]})</span>
+                <span>{cfg.label} (<bdi dir="ltr">{counts[statusKey]}</bdi>)</span>
               </button>
             );
           })}

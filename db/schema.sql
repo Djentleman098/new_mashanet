@@ -103,7 +103,8 @@ create table if not exists "commander_message" (
     letter_date timestamp,
     quote varchar,
     description varchar,
-    file_path varchar
+    file_path varchar,
+    display_mode varchar default 'text'
 );
 
 create table if not exists "domains" (
@@ -335,4 +336,15 @@ create table if not exists "moreshet_articles" (
     "order" integer,
     order_ integer,
     active boolean default true not null
+);
+
+create table if not exists "usage_logs" (
+    uuid uuid primary key default gen_random_uuid(),
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null,
+    deleted_at timestamp,
+    username varchar not null,
+    action_type varchar not null,
+    page_name varchar,
+    details varchar
 );

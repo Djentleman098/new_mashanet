@@ -42,10 +42,10 @@ export const MaarachotPage = ({
         extraClassName="mb-6"
       />
 
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
+      <div className="max-w-[1540px] mx-auto px-2 sm:px-4">
         {/* 2 Primary Sub-Tabs: גרסאות מערכת | תקלות והשבתות */}
         <div
-          className="flex items-center gap-2 p-1.5 bg-white border border-slate-200 rounded-2xl shadow-xs mb-5 w-full sm:w-fit"
+          className="flex items-center gap-1.5 p-1.5 bg-white border border-slate-200 rounded-xl shadow-xs mb-5 w-full sm:w-fit"
           role="tablist"
           aria-label="תתי טאבים במסך המערכות"
         >
@@ -54,9 +54,9 @@ export const MaarachotPage = ({
             role="tab"
             aria-selected={activeTab === 'versions'}
             onClick={() => setActiveTab('versions')}
-            className={`flex-1 sm:flex-initial px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap ${
+            className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-150 cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap ${
               activeTab === 'versions'
-                ? 'bg-gradient-to-r from-[#1b2557] to-[#0f1c3c] text-[#e2c27a] border border-[#c9a24a] shadow-sm'
+                ? 'bg-[#0f1c3c] text-[#e2c27a] border border-[#c9a24a] shadow-xs'
                 : 'text-slate-600 hover:text-[#0f1c3c] hover:bg-slate-100'
             }`}
           >
@@ -69,9 +69,9 @@ export const MaarachotPage = ({
             role="tab"
             aria-selected={activeTab === 'incidents'}
             onClick={() => setActiveTab('incidents')}
-            className={`flex-1 sm:flex-initial px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap ${
+            className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-150 cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap ${
               activeTab === 'incidents'
-                ? 'bg-gradient-to-r from-[#1b2557] to-[#0f1c3c] text-[#e2c27a] border border-[#c9a24a] shadow-sm'
+                ? 'bg-[#0f1c3c] text-[#e2c27a] border border-[#c9a24a] shadow-xs'
                 : 'text-slate-600 hover:text-[#0f1c3c] hover:bg-slate-100'
             }`}
           >

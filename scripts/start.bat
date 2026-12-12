@@ -22,13 +22,22 @@ if not defined PYTHON_EXE (
     echo Local virtual environment needs setup on this computer...
 
     set "SYS_PYTHON="
-    where python >nul 2>&1
+    py -3 -c "import sys; sys.exit(0)" >nul 2>&1
     if !ERRORLEVEL! EQU 0 (
-        set "SYS_PYTHON=python"
+        set "SYS_PYTHON=py -3"
     ) else (
-        where py >nul 2>&1
+        py -c "import sys; sys.exit(0)" >nul 2>&1
         if !ERRORLEVEL! EQU 0 (
             set "SYS_PYTHON=py"
+        ) else (
+            python -c "import sys; sys.exit(0)" >nul 2>&1
+            if !ERRORLEVEL! EQU 0 (
+                set "SYS_PYTHON=python"
+            ) else (
+                if exist "%LOCALAPPDATA%\Python\bin\python.exe" (
+                    set "SYS_PYTHON=%LOCALAPPDATA%\Python\bin\python.exe"
+                )
+            )
         )
     )
 

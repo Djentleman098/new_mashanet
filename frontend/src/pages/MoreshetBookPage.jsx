@@ -28,8 +28,8 @@ export const MoreshetBookPage = () => {
         extraClassName="mb-6"
       />
 
-      <div className="max-w-[1040px] mx-auto px-4 sm:px-6">
-        <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-10 shadow-sm flex flex-col items-center text-center space-y-6">
+      <div className="max-w-[1540px] mx-auto px-2 sm:px-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col items-center text-center space-y-6">
 
           {/* Action Buttons */}
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -37,7 +37,7 @@ export const MoreshetBookPage = () => {
               href={bookPdfPath}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] border border-[#c9a24a] rounded-xl text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] border border-[#c9a24a] rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition-colors duration-150 cursor-pointer"
             >
               <ExternalLink className="w-4 h-4" />
               <span>פתיחה בחלון חדש</span>
@@ -46,7 +46,7 @@ export const MoreshetBookPage = () => {
             <a
               href={bookPdfPath}
               download="ספר_המורשת_החילי.pdf"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-white hover:bg-slate-100 text-[#0f1c3c] border border-slate-300 rounded-xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-white hover:bg-slate-100 text-[#0f1c3c] border border-slate-300 rounded-lg text-xs sm:text-sm font-semibold shadow-2xs transition-colors duration-150 cursor-pointer"
             >
               <Download className="w-4 h-4 text-[#8c6b1f]" />
               <span>הורדת הספר המלא</span>
@@ -54,7 +54,7 @@ export const MoreshetBookPage = () => {
           </div>
 
           {/* PDF Viewer Frame / Container */}
-          <div className="w-full mt-6 rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 aspect-[16/10] sm:aspect-[16/11] relative shadow-inner flex flex-col items-center justify-center p-4">
+          <div className="w-full mt-6 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 aspect-[16/10] sm:aspect-[16/11] relative shadow-inner flex flex-col items-center justify-center p-4">
             <object
               data={bookPdfPath}
               type="application/pdf"

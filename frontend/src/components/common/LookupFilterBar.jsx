@@ -51,7 +51,7 @@ export const LookupFilterBar = ({
 
   return (
     <div
-      className="lookup-filter-bar bg-[#F8FAFC] border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-col gap-3.5 mb-5"
+      className="lookup-filter-bar bg-[#F8FAFC] border border-slate-200/90 rounded-xl p-3.5 shadow-2xs flex flex-col gap-3 mb-5"
       dir="rtl"
     >
       {/* שורה עליונה: חיפוש אופציונלי, ספירת תוצאות ואיפוס */}
@@ -64,14 +64,14 @@ export const LookupFilterBar = ({
                 value={searchTerm}
                 onChange={(e) => onSearchChange?.(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="w-full bg-white border border-slate-300 focus:border-[#00A8E8] rounded-xl pl-9 pr-3.5 py-2 text-xs sm:text-sm text-[#08223A] outline-none shadow-2xs transition-colors"
+                className="w-full bg-white border border-slate-300 focus:border-[#c9a24a] rounded-lg ps-3.5 pe-9 py-1.5 text-xs sm:text-sm text-[#08223A] outline-none shadow-2xs transition-colors"
               />
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute end-3 top-2.5 pointer-events-none" />
               {searchTerm && (
                 <button
                   type="button"
                   onClick={() => onSearchChange?.('')}
-                  className="absolute left-9 top-2.5 text-slate-400 hover:text-slate-600 text-xs px-1 cursor-pointer"
+                  className="absolute end-9 top-2.5 text-slate-400 hover:text-slate-600 text-xs px-1 cursor-pointer"
                 >
                   ✕
                 </button>
@@ -83,8 +83,8 @@ export const LookupFilterBar = ({
 
           <div className="flex items-center gap-2">
             {typeof totalCount === 'number' && (
-              <span className="text-xs font-bold text-slate-600 bg-white border border-slate-200/90 px-3 py-1.5 rounded-xl shadow-xs tabular-nums">
-                נמצאו <strong className="text-[#0f1c3c] font-black">{totalCount}</strong> {itemNoun}
+              <span className="text-xs font-semibold text-slate-600 bg-white border border-slate-200/90 px-3 py-1.5 rounded-lg shadow-xs tabular-nums">
+                נמצאו <strong className="text-[#0f1c3c] font-bold"><bdi dir="ltr">{totalCount}</bdi></strong> {itemNoun}
               </span>
             )}
 
@@ -92,7 +92,7 @@ export const LookupFilterBar = ({
               <button
                 type="button"
                 onClick={onReset}
-                className="inline-flex items-center gap-1.5 text-xs text-[#0f1c3c] bg-[#fff8e6] hover:bg-[#faeed0] border border-[#c9a24a] px-3.5 py-1.5 rounded-full font-bold cursor-pointer transition-all shadow-2xs"
+                className="inline-flex items-center gap-1.5 text-xs text-[#0f1c3c] bg-[#fff8e6] hover:bg-[#faeed0] border border-[#c9a24a] px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors shadow-2xs"
                 title="ניקוי כל הסינונים"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-[#8c6b1f]" />

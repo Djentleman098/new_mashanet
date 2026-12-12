@@ -11,7 +11,7 @@ export const YizkorPage = () => {
       <div className="p-4 sm:p-6 bg-gradient-to-b from-black/80 to-transparent flex items-center justify-between z-10 border-b border-white/10">
         <div className="flex items-center gap-3">
           <div>
-            <h1 className="text-lg sm:text-2xl font-black font-serif text-white tracking-wide">
+            <h1 className="text-lg sm:text-2xl font-bold font-serif text-white">
               יזכור — חיל משאבי האנוש
             </h1>
             <p className="text-xs text-amber-200/80 font-serif">
@@ -24,7 +24,7 @@ export const YizkorPage = () => {
           <a
             href={yizkorImagePath}
             download="לוח_ההנצחה_יזכור_משאן.jpg"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#e2c27a] text-[#0f1c3c] hover:bg-[#c9a24a] text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#e2c27a] text-[#0f1c3c] hover:bg-[#c9a24a] text-xs font-semibold transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">הורדת תמונה</span>
@@ -53,7 +53,7 @@ export const YizkorPage = () => {
             style={{ display: 'none' }}
             className="flex-col items-center justify-center text-center p-8 space-y-4"
           >
-            <h2 className="text-2xl sm:text-3xl font-black font-serif text-amber-100">
+            <h2 className="text-2xl sm:text-3xl font-bold font-serif text-amber-100">
               לזכרם של חללי חיל משאבי האנוש
             </h2>
           </div>

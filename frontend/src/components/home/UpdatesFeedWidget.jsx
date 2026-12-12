@@ -279,30 +279,20 @@ export const UpdatesFeedWidget = ({
   return (
     <>
       <aside
-        className="w-full rounded-[24px] border border-[#c9a24a]/45 shadow-xl overflow-hidden flex flex-col max-h-[calc(100vh-105px)] relative bg-gradient-to-b from-[#171f42] via-[#2b1f43] to-[#111936]"
+        className="w-full rounded-2xl border border-[#c9a24a]/35 shadow-lg overflow-hidden flex flex-col max-h-[calc(100vh-105px)] relative bg-[#0f1c3c]"
         dir="rtl"
         aria-label="מרכז העדכונים"
       >
-        {/* Subtle Phone Wallpaper Ambient Glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-10 -left-10 w-44 h-44 rounded-full bg-[#c9a24a]/15 blur-2xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-12 -right-8 w-40 h-40 rounded-full bg-[#5b3d7a]/25 blur-2xl"
-        />
-
         {/* Header: Phone Notification Center Top */}
-        <div className="px-4 pt-4 pb-3 border-b border-white/15 bg-[#0f1735]/65 backdrop-blur-md shrink-0 relative z-10">
+        <div className="px-4 pt-4 pb-3 border-b border-white/10 bg-[#13234b] shrink-0 relative z-10">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 flex-1">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#233770] to-[#0f1c3c] border border-[#e2c27a]/60 flex items-center justify-center text-[#e2c27a] shrink-0 shadow-sm">
+              <div className="w-8 h-8 rounded-lg bg-[#1b2b57] border border-[#e2c27a]/40 flex items-center justify-center text-[#e2c27a] shrink-0">
                 <Bell className="w-4 h-4" />
               </div>
               <div className="flex-1">
                 <h3
-                  className="m-0 text-base sm:text-[17px] font-black text-white leading-tight break-words"
+                  className="m-0 text-sm sm:text-base font-bold text-white leading-tight"
                   style={{ color: '#ffffff', margin: 0 }}
                 >
                   מרכז העדכונים
@@ -314,7 +304,7 @@ export const UpdatesFeedWidget = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="text-white/70 hover:text-white p-1.5 rounded-lg hover:bg-white/10 cursor-pointer transition-colors shrink-0"
+                className="text-white/70 hover:text-white p-1.5 rounded-lg hover:bg-white/10 cursor-pointer transition-colors duration-150 shrink-0"
                 aria-label="סגור מרכז עדכונים"
               >
                 <X className="w-4 h-4" />
@@ -323,34 +313,34 @@ export const UpdatesFeedWidget = ({
           </div>
 
           {/* Mode Toggle: Contextual vs All Notifications */}
-          <div className="mt-3 flex items-center gap-1 p-1 bg-black/30 rounded-xl border border-white/15">
+          <div className="mt-3 flex items-center gap-1 p-1 bg-black/25 rounded-lg border border-white/10">
             <button
               type="button"
               onClick={() => setViewMode('contextual')}
-              className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap tabular-nums ${
+              className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
                 viewMode === 'contextual'
-                  ? 'bg-[#c9a24a] text-[#0f1c3c] shadow-xs'
+                  ? 'bg-[#c9a24a] text-[#0f1c3c]'
                   : 'text-white/80 hover:text-white'
               }`}
             >
-              לתחום זה ({contextualUpdates.length})
+              לתחום זה (<bdi dir="ltr">{contextualUpdates.length}</bdi>)
             </button>
             <button
               type="button"
               onClick={() => setViewMode('all')}
-              className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap tabular-nums ${
+              className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
                 viewMode === 'all'
-                  ? 'bg-[#c9a24a] text-[#0f1c3c] shadow-xs'
+                  ? 'bg-[#c9a24a] text-[#0f1c3c]'
                   : 'text-white/80 hover:text-white'
               }`}
             >
-              כלל המבזקים ({updates.length})
+              כלל המבזקים (<bdi dir="ltr">{updates.length}</bdi>)
             </button>
           </div>
         </div>
 
-        {/* Slim Phone Notification Stack */}
-        <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2.5 relative z-10">
+        {/* Slim Notification Stack */}
+        <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 relative z-10">
           {loading ? (
             <div className="py-8 flex flex-col items-center justify-center gap-2 text-white/75 text-xs">
               <Loader2 className="w-4 h-4 animate-spin text-[#e2c27a]" />
@@ -373,17 +363,17 @@ export const UpdatesFeedWidget = ({
                   title={`${meta?.label || domainShort} · ${item.title}`}
                   style={{
                     width: '100%',
-                    borderRightColor: domainStripe,
-                    borderRightWidth: '3px',
+                    borderInlineStartColor: domainStripe,
+                    borderInlineStartWidth: '3px',
                   }}
-                  className="!w-full text-right rounded-lg bg-white/[0.14] hover:bg-white/[0.24] backdrop-blur-md border border-white/[0.22] px-2.5 py-1.5 transition-all cursor-pointer group flex items-center justify-between gap-2 min-h-[28px] shrink-0"
+                  className="!w-full text-start rounded-lg bg-[#182752] hover:bg-[#1f3268] border border-white/10 px-2.5 py-1.5 transition-colors duration-150 cursor-pointer group flex items-center justify-between gap-2 min-h-[30px] shrink-0"
                 >
                   {/* Full Notification Title */}
-                  <span className="flex-1 min-w-0 text-right text-[11px] font-bold text-white group-hover:text-[#fde68a] transition-colors leading-tight break-words">
+                  <span className="flex-1 min-w-0 text-start text-[11.5px] font-medium text-white group-hover:text-[#fde68a] transition-colors leading-snug">
                     {item.title}
                   </span>
 
-                  {/* Compact Domain Marker + Specific Date (same row, zero height change) */}
+                  {/* Compact Domain Marker + Specific Date */}
                   <span className="flex items-center gap-1.5 shrink-0">
                     <span
                       style={{ backgroundColor: badgeBg, color: badgeText }}
@@ -391,8 +381,8 @@ export const UpdatesFeedWidget = ({
                     >
                       {domainShort}
                     </span>
-                    <span className="text-[10px] font-mono text-white/75 whitespace-nowrap tabular-nums text-left">
-                      {specificDate}
+                    <span className="text-[10px] font-mono text-white/60 whitespace-nowrap tabular-nums text-start">
+                      <bdi dir="ltr">{specificDate}</bdi>
                     </span>
                   </span>
                 </button>

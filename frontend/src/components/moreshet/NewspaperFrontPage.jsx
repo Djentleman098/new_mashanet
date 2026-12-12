@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Link2, Check } from 'lucide-react';
 import { api } from '../../api/axiosClient';
 import leadArchiveImg from '../../assets/images/moreshet_lead_archive_1795068102674.jpg';
 import vintageLedgerImg from '../../assets/images/moreshet_vintage_ledger_1795068101414.jpg';
@@ -136,6 +136,29 @@ export const NewspaperFrontPage = () => {
   }, []);
 
   const articlesToDisplay = dbArticles.length > 0 ? dbArticles : HISTORICAL_ARTICLES;
+  const [copiedArticleId, setCopiedArticleId] = useState(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const target = params.get('article') || params.get('id');
+    if (target && articlesToDisplay.length > 0) {
+      const found = articlesToDisplay.find(
+        (a) => String(a.id) === target || String(a.uuid) === target
+      );
+      if (found) {
+        setSelectedArticle(found);
+      }
+    }
+  }, [articlesToDisplay]);
+
+  const handleCopyArticleLink = (art, e) => {
+    e?.stopPropagation?.();
+    const artId = art.id || art.uuid;
+    const url = `${window.location.origin}${window.location.pathname}?view=moreshet&article=${encodeURIComponent(artId)}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedArticleId(artId);
+    setTimeout(() => setCopiedArticleId(null), 2200);
+  };
 
   const periods = [
     { id: 'all', label: 'המהדורה המלאה' },
@@ -154,7 +177,7 @@ export const NewspaperFrontPage = () => {
   const sideDispatches = filteredArticles.slice(2);
 
   return (
-    <div className="max-w-[1140px] mx-auto px-3 sm:px-6 py-4" dir="rtl">
+    <div className="max-w-[1540px] mx-auto px-2 sm:px-6 py-4" dir="rtl">
       {/* Broadsheet Newspaper Sheet */}
       <article className="bg-[#F7F4EE] text-stone-900 border border-stone-300 shadow-lg px-5 sm:px-8 py-4 sm:py-5">
         {/* Top Dateline & Edition Ribbon */}
@@ -175,14 +198,14 @@ export const NewspaperFrontPage = () => {
               alt="סמל חיל משאבי האנוש"
               className="w-8 h-8 object-contain opacity-90"
             />
-            <span className="text-[11px] font-serif tracking-widest text-stone-600 font-bold">
+            <span className="text-[11px] font-serif text-stone-600 font-semibold">
               חיל משאבי האנוש וחטיבת הנפגעים
             </span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black font-serif text-stone-950 tracking-tight leading-none">
+          <h1 className="text-3xl sm:text-4xl font-bold font-serif text-stone-950 leading-tight">
             ידיעות המשא״ן
           </h1>
-          <p className="mt-1.5 text-xs sm:text-sm font-serif italic text-stone-700">
+          <p className="mt-1 text-xs sm:text-sm font-serif text-stone-600">
             עיתון המורשת של חיל משאבי האנוש
           </p>
         </header>
@@ -236,7 +259,7 @@ export const NewspaperFrontPage = () => {
 
                   <h2
                     onClick={() => setSelectedArticle(leadStory)}
-                    className="text-3xl sm:text-4xl lg:text-[2.65rem] font-black font-serif text-stone-950 leading-[1.12] hover:text-[#1b2557] transition-colors cursor-pointer"
+                    className="text-3xl sm:text-4xl lg:text-[2.65rem] font-bold font-serif text-stone-950 leading-[1.2] hover:text-[#1b2557] transition-colors cursor-pointer"
                   >
                     {leadStory.title}
                   </h2>
@@ -245,12 +268,28 @@ export const NewspaperFrontPage = () => {
                     {leadStory.deck}
                   </p>
 
-                  <div className="mt-2.5 flex items-center gap-2 text-xs text-stone-500 border-y border-stone-300 py-1.5">
-                    <span className="font-bold text-stone-800">{leadStory.author}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{leadStory.periodLabel}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{leadStory.readTime}</span>
+                  <div className="mt-2.5 flex items-center justify-between text-xs text-stone-500 border-y border-stone-300 py-1.5 flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-stone-800">{leadStory.author}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{leadStory.periodLabel}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{leadStory.readTime}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => handleCopyArticleLink(leadStory, e)}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#8c6b1f] hover:underline cursor-pointer"
+                      title="העתקת קישור ישיר לכתבה"
+                    >
+                      {copiedArticleId === (leadStory.id || leadStory.uuid) ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Link2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{copiedArticleId === (leadStory.id || leadStory.uuid) ? 'הועתק!' : 'העתק קישור'}</span>
+                    </button>
                   </div>
                 </div>
 
@@ -266,7 +305,7 @@ export const NewspaperFrontPage = () => {
                         onClick={() => setSelectedArticle(leadStory)}
                       />
                     </div>
-                    <figcaption className="text-xs font-serif italic text-stone-600">
+                    <figcaption className="text-xs font-serif text-stone-600">
                       {leadStory.imageCaption}
                     </figcaption>
                   </figure>
@@ -274,7 +313,7 @@ export const NewspaperFrontPage = () => {
 
                 {/* Two-column Broadsheet Prose with Drop Cap */}
                 <div className="md:columns-2 gap-6 text-sm text-stone-800 font-serif leading-relaxed space-y-3">
-                  <p className="first-letter:text-5xl first-letter:font-serif first-letter:font-black first-letter:float-right first-letter:ml-2.5 first-letter:leading-none first-letter:text-stone-950">
+                  <p className="first-letter:text-5xl first-letter:font-serif first-letter:font-bold first-letter:float-start first-letter:me-2.5 first-letter:leading-none first-letter:text-stone-950">
                     {leadStory.fullContent.split('\n\n')[0]}
                   </p>
                   <p>{leadStory.desc}</p>
@@ -284,7 +323,7 @@ export const NewspaperFrontPage = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedArticle(leadStory)}
-                    className="text-xs sm:text-sm font-black font-serif text-[#0f1c3c] hover:text-[#8c6b1f] cursor-pointer inline-flex items-center gap-1.5"
+                    className="text-xs sm:text-sm font-bold font-serif text-[#0f1c3c] hover:text-[#8c6b1f] cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <BookOpen className="w-4 h-4" />
                     <span>המשך הכתבה המלאה בעמוד הפנימי ←</span>
@@ -319,7 +358,7 @@ export const NewspaperFrontPage = () => {
                       </div>
                       <h3
                         onClick={() => setSelectedArticle(secondaryRight)}
-                        className="text-xl sm:text-2xl font-black font-serif text-stone-950 hover:text-[#8c6b1f] cursor-pointer leading-snug mb-2"
+                        className="text-xl sm:text-2xl font-bold font-serif text-stone-950 hover:text-[#8c6b1f] cursor-pointer leading-snug mb-2"
                       >
                         {secondaryRight.title}
                       </h3>
@@ -329,7 +368,7 @@ export const NewspaperFrontPage = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedArticle(secondaryRight)}
-                        className="text-xs font-bold text-[#0f1c3c] hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-[#0f1c3c] hover:underline cursor-pointer"
                       >
                         קרא את הכתבה המלאה ←
                       </button>
@@ -340,23 +379,23 @@ export const NewspaperFrontPage = () => {
             )}
 
             {/* SIDE COLUMN (4 of 12 cols - Dispatches, Quote & Timeline) */}
-            <aside className="lg:col-span-4 lg:pr-7 space-y-6">
+            <aside className="lg:col-span-4 lg:pe-7 space-y-6">
               {/* Editorial Boxed Quote (No thick left bar! Top & bottom double rules) */}
               <div className="py-4 border-y-2 border-stone-900 bg-[#EFEBE2] px-4 text-center">
-                <span className="text-[11px] font-bold tracking-wider text-stone-600 block mb-1.5">
+                <span className="text-[11px] font-semibold text-stone-600 block mb-1.5">
                   ציטוט הגיליון
                 </span>
-                <blockquote className="text-base sm:text-lg font-serif italic font-bold text-stone-900 leading-relaxed">
+                <blockquote className="text-base sm:text-lg font-serif font-semibold text-stone-900 leading-relaxed">
                   ״עוצמתו של צה״ל היא באדם, ועוצמתו של חיל המשא״ן היא ביכולת לראות כל אדם גם בסערת הקרב.״
                 </blockquote>
-                <cite className="block not-italic text-xs font-semibold text-stone-600 mt-2">
+                <cite className="block not-italic text-xs font-medium text-stone-600 mt-2">
                   מתוך קודקס הערכים והמורשת החילי
                 </cite>
               </div>
 
               {/* Briefs Column */}
               <div>
-                <h3 className="text-sm font-black font-serif text-stone-950 pb-2 border-b-2 border-stone-900 mb-3">
+                <h3 className="text-sm font-bold font-serif text-stone-950 pb-2 border-b-2 border-stone-900 mb-3">
                   מבזקי ארכיון ומדורים נוספים
                 </h3>
                 <div className="divide-y divide-stone-300">
@@ -383,13 +422,13 @@ export const NewspaperFrontPage = () => {
 
               {/* Historical Timeline Column */}
               <div className="border-t-2 border-stone-900 pt-4">
-                <h3 className="text-sm font-black font-serif text-stone-950 mb-3">
+                <h3 className="text-sm font-bold font-serif text-stone-950 mb-3">
                   כרוניקה: ציוני דרך בתולדות החיל
                 </h3>
                 <ol className="space-y-2.5 text-xs border-t border-stone-300 pt-2.5">
                   {TIMELINE_MILESTONES.map((m) => (
                     <li key={m.year} className="flex items-baseline gap-2.5 pb-2 border-b border-stone-200 last:border-none">
-                      <span className="font-mono tabular-nums font-black text-stone-900 shrink-0">
+                      <span className="font-mono tabular-nums font-bold text-stone-900 shrink-0">
                         {m.year}
                       </span>
                       <span className="font-serif text-stone-700 leading-snug">
@@ -420,29 +459,47 @@ export const NewspaperFrontPage = () => {
                 onClick={() => setSelectedArticle(null)}
               >
                 <div
-                  className="bg-[#FBF9F5] text-stone-900 w-full max-w-2xl border-2 border-stone-900 p-6 sm:p-8 shadow-2xl relative text-right max-h-[88vh] overflow-y-auto"
+                  className="bg-[#FBF9F5] text-stone-900 w-full max-w-2xl border-2 border-stone-900 p-6 sm:p-8 shadow-2xl relative text-start max-h-[88vh] overflow-y-auto"
                   onClick={(e) => e.stopPropagation()}
                 >
-            <button
-              type="button"
-              onClick={() => setSelectedArticle(null)}
-              className="absolute top-4 left-4 text-stone-500 hover:text-stone-950 p-2 cursor-pointer font-bold"
-              aria-label="סגור כתבה"
-            >
-              ✕
-            </button>
+            <div className="flex items-center justify-between pb-2 border-b border-stone-300 mb-4">
+              <div className="flex items-center gap-2 text-xs text-stone-600">
+                <span className="font-bold text-[#8c6b1f]">{selectedArticle.kicker}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">{selectedArticle.date}</span>
+              </div>
 
-            <div className="flex items-center gap-2 text-xs text-stone-600 pb-2 border-b border-stone-300 mb-4">
-              <span className="font-bold text-[#8c6b1f]">{selectedArticle.kicker}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{selectedArticle.date}</span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={(e) => handleCopyArticleLink(selectedArticle, e)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-stone-200 hover:bg-stone-300 text-stone-800 rounded border border-stone-300 cursor-pointer"
+                  title="העתקת קישור ישיר לכתבה זו"
+                >
+                  {copiedArticleId === (selectedArticle.id || selectedArticle.uuid) ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  ) : (
+                    <Link2 className="w-3.5 h-3.5 text-[#8c6b1f]" />
+                  )}
+                  <span>{copiedArticleId === (selectedArticle.id || selectedArticle.uuid) ? 'הועתק!' : 'העתקת קישור'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedArticle(null)}
+                  className="text-stone-500 hover:text-stone-950 p-1 cursor-pointer font-bold text-sm"
+                  aria-label="סגור כתבה"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-black font-serif text-stone-950 mb-3 leading-tight">
+            <h2 className="text-2xl sm:text-3xl font-bold font-serif text-stone-950 mb-3 leading-tight">
               {selectedArticle.title}
             </h2>
 
-            <p className="text-sm sm:text-base font-serif italic text-stone-700 mb-4">
+            <p className="text-sm sm:text-base font-serif text-stone-700 mb-4">
               {selectedArticle.deck}
             </p>
 
@@ -454,7 +511,7 @@ export const NewspaperFrontPage = () => {
                   referrerPolicy="no-referrer"
                   className="w-full max-h-64 object-cover border border-stone-400 grayscale contrast-110"
                 />
-                <figcaption className="text-xs font-serif italic text-stone-600 mt-1.5">
+                <figcaption className="text-xs font-serif text-stone-600 mt-1.5">
                   {selectedArticle.imageCaption}
                 </figcaption>
               </figure>
@@ -483,8 +540,8 @@ export const NewspaperFrontPage = () => {
       )
       : (
         <div className="fixed inset-0 bg-[#0F1C3C]/75 backdrop-blur-xs flex items-center justify-center p-4 z-[99995]">
-          <div className="bg-[#FBF9F5] text-stone-900 w-full max-w-2xl border-2 border-stone-900 p-6 sm:p-8 shadow-2xl relative text-right max-h-[88vh] overflow-y-auto">
-            <h2 className="text-2xl font-black font-serif">{selectedArticle.title}</h2>
+          <div className="bg-[#FBF9F5] text-stone-900 w-full max-w-2xl border-2 border-stone-900 p-6 sm:p-8 shadow-2xl relative text-start max-h-[88vh] overflow-y-auto">
+            <h2 className="text-2xl font-bold font-serif">{selectedArticle.title}</h2>
           </div>
         </div>
       ))}

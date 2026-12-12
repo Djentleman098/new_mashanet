@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../api/axiosClient';
 import { PageHeroHeader } from '../common/PageHeroHeader';
 import { SlimDocumentRow } from '../common/SlimDocumentRow';
+import { fuzzyMatch } from '../../utils/textSearch.js';
 
 export const TachkirimBrowser = () => {
   const [items, setItems] = useState([]);
@@ -10,6 +11,16 @@ export const TachkirimBrowser = () => {
 
   const [selectedEffort, setSelectedEffort] = useState('all');
   const [selectedCommand, setSelectedCommand] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [targetTachkirId, setTargetTachkirId] = useState(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlId = params.get('id');
+    if (urlId) {
+      setTargetTachkirId(urlId);
+    }
+  }, []);
 
   const fetchTachkirimData = useCallback(async () => {
     setLoading(true);
@@ -33,6 +44,7 @@ export const TachkirimBrowser = () => {
   const handleResetFilters = () => {
     setSelectedEffort('all');
     setSelectedCommand('all');
+    setSearchTerm('');
   };
 
   const filteredItems = items.filter((item) => {
@@ -50,8 +62,33 @@ export const TachkirimBrowser = () => {
       if (!unitStr.includes(selectedCommand)) return false;
     }
 
+    if (searchTerm.trim()) {
+      const match = fuzzyMatch(
+        searchTerm,
+        item.title,
+        item.description,
+        item.unit?.pkd,
+        item.unit?.ugd,
+        item.unit?.unit,
+        item.document?.title,
+        item.document?.description
+      );
+      if (!match) return false;
+    }
+
     return true;
   });
+
+  useEffect(() => {
+    if (!loading && items.length > 0 && targetTachkirId) {
+      const el = document.getElementById(`tachkirim-row-${targetTachkirId}`);
+      if (el) {
+        setTimeout(() => {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 220);
+      }
+    }
+  }, [loading, items, targetTachkirId]);
 
   const tachkirimVisual = (
     <div className="tk-vis" aria-hidden="true">
@@ -76,6 +113,9 @@ export const TachkirimBrowser = () => {
       <PageHeroHeader
         title="תחקירים ולמידה"
         subtitle="התחקירים והלקחים של החיל, כדי שלא נלמד את אותו לקח פעמיים."
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="חיפוש בתחקירים, לקחים, יחידות ונושאים..."
         visual={tachkirimVisual}
       />
 
@@ -126,7 +166,7 @@ export const TachkirimBrowser = () => {
 
           <div className="pk-head">
             <div className="pk-count" aria-live="polite">
-              נמצאו <b>{filteredItems.length}</b> תחקירים
+              נמצאו <b><bdi dir="ltr">{filteredItems.length}</bdi></b> תחקירים
             </div>
             {(selectedEffort !== 'all' || selectedCommand !== 'all') && (
               <button
@@ -166,6 +206,7 @@ export const TachkirimBrowser = () => {
                 return (
                   <SlimDocumentRow
                     key={item.uuid}
+                    id={`tachkirim-row-${item.uuid}`}
                     item={item}
                     previewItem={previewObj}
                     title={item.title}
@@ -175,6 +216,8 @@ export const TachkirimBrowser = () => {
                     date={item.created_at}
                     domainFallback="תחקירים ולמידה"
                     mode="document"
+                    isHighlighted={targetTachkirId === item.uuid}
+                    shareUrl={`${window.location.origin}${window.location.pathname}?view=tachkirim&id=${item.uuid}`}
                   />
                 );
               })}

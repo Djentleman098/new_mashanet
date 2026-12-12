@@ -285,15 +285,15 @@ export const PdfPreviewModal = ({
                         <div className="text-[11px] font-bold text-[#8c6b1f]">
                           צבא ההגנה לישראל · חיל משאבי האנוש
                         </div>
-                        <div className="text-xs font-extrabold text-[#0f1c3c]">
+                        <div className="text-xs font-bold text-[#0f1c3c]">
                           {item.document_type_title || domainLabel}
                         </div>
                       </div>
                     </div>
 
                     <div className="text-left text-[11px] text-slate-600 font-mono tabular-nums space-y-0.5">
-                      <div>סימוכין: {item.technical_title || item.uuid?.slice(0, 8) || 'MSN-2026'}</div>
-                      <div>תאריך: {formattedDate}</div>
+                      <div>סימוכין: <bdi dir="ltr">{item.technical_title || item.uuid?.slice(0, 8) || 'MSN-2026'}</bdi></div>
+                      <div>תאריך: <bdi dir="ltr">{formattedDate}</bdi></div>
                     </div>
                   </header>
 
@@ -309,15 +309,15 @@ export const PdfPreviewModal = ({
                       )}
                     </div>
 
-                    <h1 className="text-2xl sm:text-3xl font-black font-serif text-[#0f1c3c] leading-snug">
+                    <h1 className="text-2xl sm:text-3xl font-bold font-serif text-[#0f1c3c] leading-snug">
                       {item.title}
                     </h1>
-                    <div className="w-20 h-1 bg-[#c9a24a]" />
+                    <div className="w-16 h-0.5 bg-[#c9a24a]" />
                   </div>
 
                   {/* Section 1 */}
                   <section className="space-y-2">
-                    <h2 className="text-sm sm:text-base font-extrabold text-[#0f1c3c] border-b border-slate-200 pb-1">
+                    <h2 className="text-sm sm:text-base font-bold text-[#0f1c3c] border-b border-slate-200 pb-1">
                       1. כללי ומטרת המסמך
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-800 leading-relaxed">
@@ -328,7 +328,7 @@ export const PdfPreviewModal = ({
 
                   {/* Section 2 */}
                   <section className="space-y-2.5">
-                    <h2 className="text-sm sm:text-base font-extrabold text-[#0f1c3c] border-b border-slate-200 pb-1">
+                    <h2 className="text-sm sm:text-base font-bold text-[#0f1c3c] border-b border-slate-200 pb-1">
                       2. הוראות ביצוע ותהליכי עבודה
                     </h2>
                     <ol className="text-xs sm:text-sm text-slate-800 leading-relaxed space-y-2 list-decimal list-inside">
@@ -364,7 +364,7 @@ export const PdfPreviewModal = ({
                   </div>
 
                   <section className="space-y-3">
-                    <h2 className="text-sm sm:text-base font-extrabold text-[#0f1c3c] border-b border-slate-200 pb-1">
+                    <h2 className="text-sm sm:text-base font-bold text-[#0f1c3c] border-b border-slate-200 pb-1">
                       3. טבלת אחריות, בקרה וזמינות מענה
                     </h2>
                     <table className="w-full text-right text-xs border border-slate-300 border-collapse">
@@ -396,7 +396,7 @@ export const PdfPreviewModal = ({
                   </section>
 
                   <section className="space-y-2 pt-2">
-                    <h2 className="text-sm sm:text-base font-extrabold text-[#0f1c3c] border-b border-slate-200 pb-1">
+                    <h2 className="text-sm sm:text-base font-bold text-[#0f1c3c] border-b border-slate-200 pb-1">
                       4. תוקף ותפוצה
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">

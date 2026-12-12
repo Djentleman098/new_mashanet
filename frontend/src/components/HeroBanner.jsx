@@ -3,6 +3,13 @@ import { Search, Monitor } from 'lucide-react';
 import { api } from '../api/axiosClient';
 import { InfoModal } from './modals/InfoModal';
 
+const DEFAULT_GALLERY_SAMPLES = [
+  { uuid: 'g1', file_path: '/img/hr-corps-seal-v4.jpg', title: 'חותם החיל' },
+  { uuid: 'g2', file_path: '/assets/images/moreshet_lead_archive_1795068102674.jpg', title: 'מבצעי חרבות ברזל' },
+  { uuid: 'g3', file_path: '/assets/images/moreshet_vintage_ledger_1795068101414.jpg', title: 'פנקסי מורשת' },
+  { uuid: 'g4', file_path: '/img/hr-corps-logo.png', title: 'סמל החיל' },
+];
+
 export const HeroBanner = ({ onSelectSearchResult }) => {
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -10,10 +17,11 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
   const [isOpenDropdown, setIsOpenDropdown] = useState(false);
   const [platformModal, setPlatformModal] = useState(null);
   const [platforms, setPlatforms] = useState([]);
+  const [galleryImages, setGalleryImages] = useState([]);
   const searchInputRef = useRef(null);
   const wrapperRef = useRef(null);
 
-  // טעינת לינקים לפלטפורמות ותחומי חיפוש מהטבלאות המרכזיות
+  // טעינת לינקים לפלטפורמות ותמונות אחרונות לגלריה מהשרת
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -31,6 +39,15 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
         setPlatforms(sortedLinks);
       } catch (e) {
         console.error('Failed loading HeroBanner data', e);
+      }
+
+      try {
+        const galRes = await api.loader.loadScreen('screen_gallery');
+        if (!mounted) return;
+        const imgs = galRes.data?.images || galRes.data?.items || [];
+        setGalleryImages(imgs.slice(-10));
+      } catch (e) {
+        console.error('Failed loading gallery images for HeroBanner', e);
       }
     })();
     return () => {
@@ -90,9 +107,11 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
     onSelectSearchResult?.(view, title);
   };
 
+  const displayGallery = galleryImages.length > 0 ? galleryImages : DEFAULT_GALLERY_SAMPLES;
+
   return (
     <>
-      <section className="relative w-full min-h-[calc(100vh-68px)] flex flex-col justify-between overflow-x-clip bg-gradient-to-b from-[#0F1C3C] via-[#152349] to-[#0F1C3C] border-b border-[#c9a24a]/25 pt-10 pb-6 md:pt-12 md:pb-8 select-none">
+      <section className="relative w-full min-h-[calc(100vh-68px)] flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#0F1C3C] via-[#152349] to-[#0F1C3C] border-b border-[#c9a24a]/25 pt-8 pb-6 md:pt-10 md:pb-8 select-none">
         {/* Background Seal Watermark Wrapper */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="hrc-wm" aria-hidden="true">
@@ -104,15 +123,85 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
           </div>
         </div>
 
-        <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-8 relative z-10 flex-1 flex flex-col justify-between gap-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center flex-1">
+        {/* Right Side Ticker - Full Height from bottom of Navbar to bottom of HeroBanner (Top to Bottom) */}
+        <div
+          onClick={() => onSelectSearchResult?.('gallery')}
+          className="absolute top-0 bottom-0 end-0 z-20 hidden xl:flex flex-col items-center w-40 2xl:w-48 overflow-hidden bg-[#070f24]/90 border-s border-[#c9a24a]/35 cursor-pointer group shadow-2xl ticker-container select-none"
+          title="מעבר לגלריית חיל המשא״ן (לחצו לפתיחה)"
+        >
+          <div className="absolute top-0 inset-x-0 z-30 py-2.5 bg-[#0F1C3C]/95 text-xs font-bold text-[#e2c27a] text-center border-b border-[#c9a24a]/40 shadow-sm">
+            גלריית חיל המשא״ן ↓
+          </div>
+          <div className="pointer-events-none absolute inset-x-0 top-9 h-12 bg-gradient-to-b from-[#070f24] to-transparent z-25" />
+          <div className="flex flex-col gap-3 pt-12 pb-12 animate-ticker-down">
+            {[...displayGallery, ...displayGallery].map((img, idx) => (
+              <div
+                key={`ticker-r-${img.uuid || idx}`}
+                className="w-34 2xl:w-40 h-24 2xl:h-28 rounded-xl overflow-hidden border border-white/20 bg-slate-900 shrink-0 shadow-md group-hover:border-[#c9a24a]/60 transition-colors"
+              >
+                <img
+                  src={
+                    img.file_path?.startsWith('/') || img.file_path?.startsWith('http')
+                      ? img.file_path
+                      : api.file.getPreviewUrl(img.file_path)
+                  }
+                  alt={img.title || 'גלריה'}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+              </div>
+            ))}
+          </div>
+          <div className="pointer-events-none absolute inset-x-0 bottom-9 h-12 bg-gradient-to-t from-[#070f24] to-transparent z-25" />
+          <div className="absolute bottom-0 inset-x-0 z-30 py-2 bg-[#0F1C3C]/95 text-[11px] font-bold text-[#e2c27a] text-center border-t border-[#c9a24a]/40 group-hover:bg-[#1b2557] transition-colors">
+            פתיחת הגלריה המלאה ←
+          </div>
+        </div>
+
+        {/* Left Side Ticker - Full Height from bottom of Navbar to bottom of HeroBanner (Bottom to Top) */}
+        <div
+          onClick={() => onSelectSearchResult?.('gallery')}
+          className="absolute top-0 bottom-0 start-0 z-20 hidden xl:flex flex-col items-center w-40 2xl:w-48 overflow-hidden bg-[#070f24]/90 border-e border-[#c9a24a]/35 cursor-pointer group shadow-2xl ticker-container select-none"
+          title="מעבר לגלריית חיל המשא״ן (לחצו לפתיחה)"
+        >
+          <div className="absolute top-0 inset-x-0 z-30 py-2.5 bg-[#0F1C3C]/95 text-xs font-bold text-[#e2c27a] text-center border-b border-[#c9a24a]/40 shadow-sm">
+            גלריית חיל המשא״ן ↑
+          </div>
+          <div className="pointer-events-none absolute inset-x-0 top-9 h-12 bg-gradient-to-b from-[#070f24] to-transparent z-25" />
+          <div className="flex flex-col gap-3 pt-12 pb-12 animate-ticker-up">
+            {[...displayGallery, ...displayGallery].map((img, idx) => (
+              <div
+                key={`ticker-l-${img.uuid || idx}`}
+                className="w-34 2xl:w-40 h-24 2xl:h-28 rounded-xl overflow-hidden border border-white/20 bg-slate-900 shrink-0 shadow-md group-hover:border-[#c9a24a]/60 transition-colors"
+              >
+                <img
+                  src={
+                    img.file_path?.startsWith('/') || img.file_path?.startsWith('http')
+                      ? img.file_path
+                      : api.file.getPreviewUrl(img.file_path)
+                  }
+                  alt={img.title || 'גלריה'}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+              </div>
+            ))}
+          </div>
+          <div className="pointer-events-none absolute inset-x-0 bottom-9 h-12 bg-gradient-to-t from-[#070f24] to-transparent z-25" />
+          <div className="absolute bottom-0 inset-x-0 z-30 py-2 bg-[#0F1C3C]/95 text-[11px] font-bold text-[#e2c27a] text-center border-t border-[#c9a24a]/40 group-hover:bg-[#1b2557] transition-colors">
+            פתיחת הגלריה המלאה ←
+          </div>
+        </div>
+
+        {/* Central Stage Container */}
+        <div className="max-w-[1560px] w-full mx-auto px-4 xl:px-44 2xl:px-52 relative z-10 flex-1 flex flex-col justify-between gap-6">
+          {/* Main Stage */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center flex-1 w-full">
             {/* Right Column: Titles, Headline, Search Bar */}
-            <div className="lg:col-span-7 text-right flex flex-col items-start justify-center">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#c9a24a]/15 border border-[#c9a24a]/30 text-[#e2c27a] text-xs font-bold mb-3 tracking-wide">
+            <div className="lg:col-span-7 text-start flex flex-col items-start justify-center">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#c9a24a]/15 border border-[#c9a24a]/30 text-[#e2c27a] text-xs font-semibold mb-3">
                 <span>משא״נט · מרכז הידע והפלטפורמה המרכזית של חיל המשא״ן</span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-white leading-[1.12] mb-2 font-serif tracking-tight drop-shadow-lg" style={{ color: '#ffffff' }}>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white leading-[1.2] mb-3 font-serif" style={{ color: '#ffffff' }}>
                 <span className="block" style={{ color: '#ffffff' }}>
                   חיל משאבי
                 </span>
@@ -121,21 +210,21 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
                 </span>
               </h1>
 
-              {/* Gold animated line */}
+              {/* Gold line */}
               <div className="hrc-hl mb-3" />
 
               <p className="text-lg sm:text-2xl font-bold text-[#e2c27a] mb-1.5">
-                מצוינים <b className="text-white font-extrabold">באנשים</b>
+                מצוינים <b className="text-white font-bold">באנשים</b>
               </p>
 
-              <p className="text-sm sm:text-base text-slate-300 max-w-lg mb-5 leading-relaxed font-medium">
+              <p className="text-sm sm:text-base text-slate-300 max-w-lg mb-5 leading-relaxed font-normal">
                 התורה, הפקודות וחומרי העבודה של סגלי החיל, במקום אחד – נגיש, מעודכן ומדויק.
               </p>
 
               {/* Search Input Bar (Fuzzy Search & Cross-table) */}
               <div ref={wrapperRef} className="w-full max-w-xl relative z-30">
-                <div className="relative flex items-center bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border-2 border-[#c9a24a]/40 p-1.5 focus-within:border-[#c9a24a] focus-within:ring-2 focus-within:ring-[#c9a24a]/30 transition-all">
-                  <Search className="w-4 h-4 text-slate-500 mr-3 shrink-0" aria-hidden="true" />
+                <div className="relative flex items-center bg-white/95 rounded-xl shadow-lg border border-[#c9a24a]/50 p-1.5 focus-within:border-[#c9a24a] focus-within:ring-1 focus-within:ring-[#c9a24a]/30 transition-colors duration-150">
+                  <Search className="w-4 h-4 text-slate-400 ms-3 shrink-0" aria-hidden="true" />
                   <input
                     ref={searchInputRef}
                     type="text"
@@ -148,7 +237,7 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
                       if (query.trim()) setIsOpenDropdown(true);
                     }}
                     placeholder="חיפוש"
-                    className="w-full bg-transparent border-none outline-none text-[#0F1C3C] text-sm font-semibold px-2 placeholder:text-slate-400"
+                    className="w-full bg-transparent border-none outline-none text-[#0F1C3C] text-sm font-medium px-2 placeholder:text-slate-400"
                   />
                   {query && (
                     <button
@@ -271,11 +360,13 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
 
             </div>
           </div>
+        </div>
 
-          {/* הפלטפורמות החיליות - שורה אחת רחבה בתחתית מסך הפתיחה */}
-          <div className="w-full relative z-20 bg-white/[0.06] backdrop-blur-md border border-[#c9a24a]/35 rounded-2xl p-3 sm:p-4 shadow-xl" dir="rtl">
+        {/* הפלטפורמות החיליות - שורה אחת רחבה בתחתית מסך הפתיחה */}
+        <div className="max-w-[1560px] w-full mx-auto px-4 xl:px-44 2xl:px-52 relative z-20" dir="rtl">
+          <div className="w-full bg-[#0F1C3C]/90 border border-[#c9a24a]/30 rounded-xl p-3 sm:p-4 shadow-lg">
             <div className="flex items-center justify-between mb-2.5 px-1">
-              <span className="text-xs font-bold text-[#e2c27a]">
+              <span className="text-xs font-semibold text-[#e2c27a]">
                 הפלטפורמות החיליות
               </span>
             </div>
@@ -289,21 +380,21 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
                     href={app.link || '#'}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-w-[120px] bg-[#0F1C3C]/75 hover:bg-[#1b2557] px-3 py-2.5 rounded-xl border border-white/10 hover:border-[#c9a24a] transition-all cursor-pointer flex flex-col items-center justify-center text-center gap-1.5 group"
+                    className="min-w-[120px] bg-[#14234b] hover:bg-[#1b2f63] px-3 py-2.5 rounded-lg border border-white/10 hover:border-[#c9a24a] transition-colors duration-150 cursor-pointer flex flex-col items-center justify-center text-center gap-1.5 group"
                     title={`מעבר למערכת ${app.title}`}
                   >
                     {imgUrl ? (
                       <img
                         src={imgUrl}
                         alt={app.title}
-                        className="w-7 h-7 rounded-lg object-cover border border-white/20 group-hover:scale-110 transition-transform"
+                        className="w-7 h-7 rounded-md object-cover border border-white/20"
                       />
                     ) : (
-                      <span className="w-7 h-7 rounded-lg bg-[#c9a24a]/15 border border-[#c9a24a]/35 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <span className="w-7 h-7 rounded-md bg-[#c9a24a]/15 border border-[#c9a24a]/35 flex items-center justify-center">
                         <Monitor className="w-4 h-4 text-[#e2c27a]" />
                       </span>
                     )}
-                    <span className="font-bold text-xs text-white group-hover:text-[#e2c27a] leading-tight whitespace-nowrap">
+                    <span className="font-semibold text-xs text-white group-hover:text-[#e2c27a] leading-tight whitespace-nowrap">
                       {app.title}
                     </span>
                   </a>

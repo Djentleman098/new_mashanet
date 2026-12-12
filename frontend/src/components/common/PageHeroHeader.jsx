@@ -12,12 +12,11 @@ export const PageHeroHeader = ({
 }) => {
   return (
     <header className={`pk-hero ${extraClassName}`} id="top">
-      <div className="pk-stars" aria-hidden="true" />
       <svg className="pk-rings" viewBox="0 0 600 600" aria-hidden="true">
         <g fill="none" stroke="#c9a24a">
-          <circle cx="300" cy="300" r="140" opacity=".35" />
-          <circle cx="300" cy="300" r="200" opacity=".22" strokeDasharray="2 7" />
-          <circle cx="300" cy="300" r="270" opacity=".14" />
+          <circle cx="300" cy="300" r="140" opacity=".25" />
+          <circle cx="300" cy="300" r="200" opacity=".15" strokeDasharray="2 7" />
+          <circle cx="300" cy="300" r="270" opacity=".1" />
         </g>
       </svg>
 

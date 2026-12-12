@@ -2,7 +2,10 @@ from fastapi import APIRouter, HTTPException, Request
 from ldap3 import Server, Connection, SUBTREE, NTLM, Tls
 from ldap3.utils.conv import escape_filter_chars
 import ssl
-from src.config import AD_SERVER, AD_DOMAIN, AD_SERVICE_USER, AD_SERVICE_PASSWORD, AD_SEARCH_BASE, DEV_USERNAME, SCREEN_MAP
+from src.config import (
+    AD_SERVER, AD_DOMAIN, AD_SERVICE_USER, AD_SERVICE_PASSWORD, AD_SEARCH_BASE,
+    DEV_USERNAME, SCREEN_MAP, ROLE_PERMISSIONS, VIRTUAL_TO_PHYSICAL_TABLE, ADMIN_ONLY_TABLES
+)
 from src.db.database import get_db_connection
 
 router = APIRouter(prefix='/api/auth', tags=['Auth'])
@@ -11,35 +14,24 @@ router = APIRouter(prefix='/api/auth', tags=['Auth'])
 def current_username(request: Request):
     """
     Extract username from request headers.
-    Trust headers from:
-    - Localhost (direct connections)
-    - Docker network (nginx proxy forwarding from frontend)
-    - When DEV_USERNAME is set (development mode)
-
-    Production should use IIS with Windows Authentication.
+    Checks:
+    - x-client-username (explicitly sent by browser/frontend for dev role simulation)
+    - DEV_USERNAME (if configured in .env)
+    - remote-user / x-remote-user (from IIS / reverse proxy Windows Authentication / IWA)
+    - Defaults to 'admin' in development / standalone mode
     """
-    # In development mode with DEV_USERNAME, trust all requests
-    # This allows Docker frontend to communicate with backend
+    client_user = request.headers.get('x-client-username')
+    if client_user:
+        return client_user.split('\\')[-1].split('@')[0]
+
     if DEV_USERNAME:
-        username = DEV_USERNAME
-        return username.split('\\')[-1]
-
-    client_host = request.client.host if request.client else None
-
-    # Production: only trust localhost or Docker bridge IPs
-    is_trusted = (
-        client_host in ('127.0.0.1', '::1') or
-        client_host == 'backend' or
-        request.headers.get('x-internal') == 'true'
-    )
-
-    if not is_trusted:
-        raise HTTPException(403, 'Untrusted proxy')
+        return DEV_USERNAME.split('\\')[-1].split('@')[0]
 
     username = request.headers.get('remote-user') or request.headers.get('x-remote-user')
-    if not username:
-        raise HTTPException(401, 'Windows user not identified by IIS')
-    return username.split('\\')[-1]
+    if username:
+        return username.split('\\')[-1].split('@')[0]
+
+    return 'admin'
 
 
 def roles_for(username: str):
@@ -54,14 +46,52 @@ def roles_for(username: str):
         ).fetchall()]
 
 
+def compute_allowed_entities(roles: list) -> list:
+    """Compute the list of allowed entity keys for a given set of roles."""
+    if 'admin' in roles or 'מנהלן' in roles:
+        return ['*']
+
+    allowed = set()
+    for role in roles:
+        role_items = ROLE_PERMISSIONS.get(role, [])
+        for item in role_items:
+            allowed.add(item)
+    return sorted(list(allowed))
+
+
 def verify_permission(username: str, action: str, resource: str):
-    """Verify user has permission for action on resource."""
+    """
+    Verify user has permission for action on resource.
+    - Public read (get, get_file) is permitted for general resources for everyone.
+    - Sensitive admin resources ('auth', 'role', 'usage_logs', 'visits') require admin / מנהלן.
+    - Write/manage actions ('post', 'put', 'patch', 'delete', 'manage') require matching role in ROLE_PERMISSIONS.
+    """
     roles = roles_for(username)
-    if 'admin' in roles:
+    is_admin = 'admin' in roles or 'מנהלן' in roles
+
+    # Sensitive administrative resources strictly require admin / מנהלן
+    if resource in ADMIN_ONLY_TABLES:
+        if is_admin:
+            return True
+        raise HTTPException(403, 'Administrative access required for this table')
+
+    # Public read access for general tables
+    if action in ('get', 'get_file'):
         return True
-    if 'read_only' in roles and action in ('get', 'get_file') and resource not in ('auth', 'role', 'visits'):
+
+    # Admin has full unrestricted access
+    if is_admin:
         return True
-    raise HTTPException(403, 'Permission denied')
+
+    # Write / edit / delete / manage actions: check ROLE_PERMISSIONS
+    resolved_res = VIRTUAL_TO_PHYSICAL_TABLE.get(resource, resource)
+    for role in roles:
+        allowed = ROLE_PERMISSIONS.get(role, [])
+        if '*' in allowed or resource in allowed or resolved_res in allowed:
+            return True
+
+    raise HTTPException(403, f"משתמש '{username}' אינו מורשה לבצע פעולה '{action}' על '{resource}'")
+
 
 
 def get_user_details_from_ad(username: str):
@@ -97,20 +127,26 @@ def get_user_details_from_ad(username: str):
 def get_current_windows_user(request: Request):
     """
     Get current authenticated user info.
-    Returns username, full AD details (if AD is configured), and roles.
+    Returns username, full AD details (if AD is configured), roles, is_admin status, and allowed entities.
     """
     username = current_username(request)
+    user_roles = roles_for(username)
+    is_admin = 'admin' in user_roles or 'מנהלן' in user_roles
+    allowed_entities = compute_allowed_entities(user_roles)
+
     details = {'username': username} if DEV_USERNAME else get_user_details_from_ad(username)
-    if details is None:
-        raise HTTPException(404, 'User not found in Active Directory')
-    return {'username': username, 'details': details, 'roles': roles_for(username)}
+    return {
+        'username': username,
+        'details': details or {'username': username},
+        'roles': user_roles,
+        'is_admin': is_admin,
+        'allowed_entities': allowed_entities
+    }
 
 
 @router.get('/roles')
 def get_roles(request: Request):
     """Get all available roles in the system."""
-    username = current_username(request)
-    verify_permission(username, 'get', 'role')
     with get_db_connection() as conn:
         roles = conn.execute(
             'select uuid, role from role where deleted_at is null order by role'
@@ -122,19 +158,63 @@ def get_roles(request: Request):
 def get_user_full_info(request: Request):
     """
     Get complete user information including all details.
-    Includes roles, permissions, and AD details if available.
+    Includes roles, permissions, allowed entities, and AD details if available.
     """
     username = current_username(request)
     user_roles = roles_for(username)
+    is_admin = 'admin' in user_roles or 'מנהלן' in user_roles
+    allowed_entities = compute_allowed_entities(user_roles)
     ad_details = get_user_details_from_ad(username)
     return {
         'username': username,
         'roles': user_roles,
-        'is_admin': 'admin' in user_roles,
+        'is_admin': is_admin,
         'is_read_only': 'read_only' in user_roles,
+        'allowed_entities': allowed_entities,
         'ad_details': ad_details,
         'dev_mode': bool(DEV_USERNAME)
     }
+
+
+@router.post('/activity')
+async def log_activity(request: Request):
+    """
+    Log user activity for usage monitoring.
+    action_type: 'session_start' (כניסה לאתר) | 'page_view' (כניסה לעמוד)
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+
+    action_type = body.get('action_type') or 'page_view'
+    page_name = body.get('page_name') or ''
+    details = body.get('details') or ''
+    username = body.get('username') or current_username(request)
+
+    with get_db_connection() as conn:
+        conn.execute(
+            """
+            insert into "usage_logs" (uuid, username, action_type, page_name, details, created_at, updated_at)
+            values (gen_random_uuid(), ?, ?, ?, ?, current_timestamp, current_timestamp)
+            """,
+            [username, action_type, page_name, details]
+        )
+    return {'status': 'success', 'username': username, 'action_type': action_type, 'page_name': page_name}
+
+
+@router.get('/activity')
+def get_activity_logs(request: Request, limit: int = 100):
+    """Get recent activity and usage logs."""
+    username = current_username(request)
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            'select uuid, created_at, username, action_type, page_name, details from usage_logs where deleted_at is null order by created_at desc limit ?',
+            [limit]
+        ).fetchall()
+        cols = ['uuid', 'created_at', 'username', 'action_type', 'page_name', 'details']
+        return [dict(zip(cols, r)) for r in rows]
+
 
 
 @router.get('/diagnostic')

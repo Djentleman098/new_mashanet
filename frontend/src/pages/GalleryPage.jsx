@@ -71,6 +71,9 @@ export const GalleryPage = () => {
       <PageHeroHeader
         title='גלריית חיל המשא"ן'
         subtitle="רגעים מרגשים, טקסים, אירועי הוקרה וימי שטח של אנשי מערך משאבי האנוש"
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="חיפוש תמונות לפי אירוע, כותרת או תיאור..."
         visual={galleryVisual}
       />
 
@@ -78,7 +81,7 @@ export const GalleryPage = () => {
         {/* Subjects Filter Bar */}
         <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-2xs flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 overflow-x-auto py-1">
-            <span className="text-xs font-bold text-[#0f1c3c] flex items-center gap-1.5 pl-2 border-l border-slate-200 shrink-0">
+            <span className="text-xs font-semibold text-[#0f1c3c] flex items-center gap-1.5 pe-2 border-e border-slate-200 shrink-0">
               <Tag className="w-3.5 h-3.5 text-[#c9a24a]" />
               <span>נושא תמונות:</span>
             </span>
@@ -86,13 +89,13 @@ export const GalleryPage = () => {
             <button
               type="button"
               onClick={() => setSelectedSubject('all')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 selectedSubject === 'all'
                   ? 'bg-[#0f1c3c] text-[#e2c27a] border border-[#c9a24a] shadow-xs'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
               }`}
             >
-              כלל התמונות ({images.length})
+              כלל התמונות (<bdi dir="ltr">{images.length}</bdi>)
             </button>
 
             {subjects.map((sub) => {
@@ -102,26 +105,26 @@ export const GalleryPage = () => {
                   key={sub.uuid}
                   type="button"
                   onClick={() => setSelectedSubject(sub.uuid)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     selectedSubject === sub.uuid
                       ? 'bg-[#0f1c3c] text-[#e2c27a] border border-[#c9a24a] shadow-xs'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
                   }`}
                 >
-                  {sub.title} ({count})
+                  {sub.title} (<bdi dir="ltr">{count}</bdi>)
                 </button>
               );
             })}
           </div>
 
           <span className="text-xs text-slate-400 font-mono tabular-nums shrink-0">
-            מוצגות {filteredImages.length} תמונות
+            מוצגות <bdi dir="ltr">{filteredImages.length}</bdi> תמונות
           </span>
         </div>
 
         {/* Gallery Grid */}
         {loading ? (
-          <div className="bg-white border border-slate-200 rounded-2xl p-16 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
+          <div className="bg-white border border-slate-200 rounded-xl p-16 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
             <Loader2 className="w-6 h-6 animate-spin text-[#c9a24a]" />
             <span>טוען תמונות גלריה...</span>
           </div>
@@ -133,24 +136,24 @@ export const GalleryPage = () => {
                 <div
                   key={img.uuid}
                   onClick={() => setActiveModalImage(img)}
-                  className="group relative bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs hover:shadow-md hover:border-[#c9a24a] transition-all cursor-pointer flex flex-col"
+                  className="group relative bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-2xs hover:shadow-sm hover:border-[#c9a24a] transition-colors duration-150 cursor-pointer flex flex-col"
                 >
                   {/* Photo Container */}
                   <div className="w-full aspect-[4/3] bg-slate-100 overflow-hidden relative">
                     <img
                       src={api.file.getPreviewUrl(img.file_path)}
                       alt={img.title || 'תמונת גלריה'}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover"
                       loading="lazy"
                     />
-                    <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#0f1c3c]/80 text-[#e2c27a] backdrop-blur-xs border border-white/20">
+                    <span className="absolute top-2.5 end-2.5 px-2.5 py-0.5 rounded-md text-[10.5px] font-semibold bg-[#0f1c3c]/85 text-[#e2c27a] border border-white/20">
                       {subTitle}
                     </span>
                   </div>
 
                   {/* Caption Info */}
                   <div className="p-3.5 flex flex-col justify-between flex-1 gap-1.5">
-                    <h3 className="font-bold text-xs sm:text-sm text-[#0f1c3c] font-serif line-clamp-1 group-hover:text-[#8c6b1f] transition-colors">
+                    <h3 className="font-semibold text-xs sm:text-sm text-[#0f1c3c] font-serif line-clamp-1 group-hover:text-[#8c6b1f] transition-colors">
                       {img.title || ''}
                     </h3>
                     {img.description && (
@@ -218,7 +221,7 @@ export const GalleryPage = () => {
                     {activeModalImage.description}
                   </p>
                 ) : (
-                  <p className="text-xs text-slate-400 italic">ללא תיאור נוסף.</p>
+                  <p className="text-xs text-slate-400">ללא תיאור נוסף.</p>
                 )}
               </div>
 
@@ -227,7 +230,7 @@ export const GalleryPage = () => {
                 target="_blank"
                 rel="noreferrer"
                 download
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] border border-[#c9a24a]/50 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer shrink-0 self-end sm:self-center"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] border border-[#c9a24a]/50 rounded-lg text-xs font-semibold transition-colors duration-150 shadow-2xs cursor-pointer shrink-0 self-end sm:self-center"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>הורדת תמונה</span>

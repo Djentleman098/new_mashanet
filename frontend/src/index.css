@@ -21,14 +21,15 @@
     --border-light: #E2E8F0;
     --shadow-soft: 0 6px 20px -4px rgba(8, 34, 58, 0.08), 0 2px 6px -1px rgba(8, 34, 58, 0.04);
     --shadow-hover: 0 14px 30px -6px rgba(8, 34, 58, 0.16);
-    --radius-card: clamp(12px, 1vw, 18px);
-    --radius-sm: clamp(8px, 0.6vw, 12px);
-    --radius-pill: 9999px;
-    --transition: 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    --radius-card: 16px;
+    --radius-sm: 10px;
+    --radius-pill: 10px;
+    --transition: 0.16s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   html, body {
     font-family: 'Rubik', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    letter-spacing: 0;
   }
 }
 
@@ -248,7 +249,7 @@
 }
 
 .spirit-item:hover {
-  transform: translateY(-2px) scale(1.015);
+  transform: translateY(-2px);
 }
 
 .spirit-item::before {
@@ -419,7 +420,7 @@
 .edit-actions-overlay { display: none; position: absolute; top: -12px; right: -12px; gap: 6px; z-index: 10; }
 .view-screen.is-editing .content-item-card:hover .edit-actions-overlay { display: flex; }
 .edit-action-btn { background: var(--navy-header); color: white; border: none; border-radius: 50%; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; box-shadow: 0 4px 10px rgba(0,0,0,0.25); transition: 0.2s; }
-.edit-action-btn:hover { transform: scale(1.1); }
+.edit-action-btn:hover { opacity: 0.9; }
 .edit-action-btn.delete { background: var(--alert-red); }
 
 .add-new-card-btn { display: none; border: 2px dashed #94A3B8; background: rgba(255,255,255,0.5); color: var(--navy-header); align-items: center; justify-content: center; flex-direction: column; gap: 8px; min-height: 140px; cursor: pointer; border-radius: var(--radius-sm); font-weight: 600; transition: var(--transition); }
@@ -538,8 +539,8 @@ button, [type=button], [type=reset], [type=submit] {
 
 /* 1. קישורי סרגל הניווט העליון (Navbar) - ניגודיות גבוהה ומרווחים אחידים */
 .hrc-nav {
-  padding-left: max(22px, calc((100vw - 1220px) / 2)) !important;
-  padding-right: max(22px, calc((100vw - 1220px) / 2)) !important;
+  padding-left: max(16px, calc((100vw - 1560px) / 2)) !important;
+  padding-right: max(16px, calc((100vw - 1560px) / 2)) !important;
 }
 
 .hrc-nav-brand {
@@ -547,7 +548,7 @@ button, [type=button], [type=reset], [type=submit] {
   display: inline-flex !important;
   align-items: center !important;
   gap: 12px !important;
-  margin-left: 16px !important;
+  margin-inline-end: 16px !important;
   cursor: pointer !important;
   color: #ffffff !important;
   text-decoration: none !important;
@@ -556,8 +557,8 @@ button, [type=button], [type=reset], [type=submit] {
   color: #ffffff !important;
   font-family: "Frank Ruhl Libre", serif !important;
   font-size: 20px !important;
-  font-weight: 900 !important;
-  letter-spacing: 0.02em !important;
+  font-weight: 700 !important;
+  letter-spacing: normal !important;
 }
 
 .hrc-nav-links {
@@ -579,17 +580,17 @@ button, [type=button], [type=reset], [type=submit] {
   align-items: center !important;
   justify-content: center !important;
   gap: 5px !important;
-  padding: 8px 13px !important;
+  padding: 7px 14px !important;
   margin: 0 !important;
   font-family: 'Assistant', sans-serif !important;
-  font-size: 14.5px !important;
-  font-weight: 700 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
   color: #D9DEEC !important;
   background: transparent !important;
-  border-radius: 9999px !important;
+  border-radius: 8px !important;
   white-space: nowrap !important;
   cursor: pointer !important;
-  transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease !important;
+  transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease !important;
 }
 
 .hrc-nav-links > button.hrc-nav-tab.hrc-nav-contact {
@@ -597,8 +598,8 @@ button, [type=button], [type=reset], [type=submit] {
 }
 
 .hrc-nav-links > button.hrc-nav-tab.hrc-nav-admin {
-  margin-right: 6px !important;
-  margin-left: 2px !important;
+  margin-inline-start: 6px !important;
+  margin-inline-end: 2px !important;
 }
 
 .hrc-nav-links button.hrc-nav-tab:hover,
@@ -611,7 +612,7 @@ button, [type=button], [type=reset], [type=submit] {
 .hrc-nav-links a.hrc-nav-tab.is-active {
   color: #0F1C3C !important;
   background: linear-gradient(135deg, #e2c27a 0%, #c9a24a 100%) !important;
-  box-shadow: 0 4px 14px rgba(201, 162, 74, 0.45) !important;
+  box-shadow: 0 1px 4px rgba(201, 162, 74, 0.25) !important;
   font-weight: 700 !important;
 }
 
@@ -634,18 +635,18 @@ button, [type=button], [type=reset], [type=submit] {
   align-items: center !important;
   justify-content: center !important;
   gap: 8px !important;
-  padding: 8px 18px !important;
-  border-radius: 9999px !important;
+  padding: 7px 16px !important;
+  border-radius: 8px !important;
   background: #EEF3FA !important;
   color: #1b2557 !important;
-  border: 1.5px solid #CAD5E8 !important;
+  border: 1px solid #CAD5E8 !important;
   font-family: 'Assistant', sans-serif !important;
-  font-size: 14px !important;
-  font-weight: 700 !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
   white-space: nowrap !important;
   cursor: pointer !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 60, 0.08) !important;
-  transition: all 0.2s ease !important;
+  box-shadow: 0 1px 2px rgba(15, 28, 60, 0.05) !important;
+  transition: all 0.15s ease !important;
 }
 
 .pk-cats button:hover,
@@ -654,18 +655,18 @@ button, [type=button], [type=reset], [type=submit] {
   border-color: #c9a24a !important;
   color: #0f1c3c !important;
   transform: translateY(-1px) !important;
-  box-shadow: 0 3px 8px rgba(15, 28, 60, 0.12) !important;
+  box-shadow: 0 2px 4px rgba(15, 28, 60, 0.08) !important;
 }
 
 .pk-cats button.is-active,
 .pk-cats button.is-on,
 .pk-cat.is-active,
 .pk-cat.is-on {
-  background: linear-gradient(135deg, #1b2557 0%, #0f1c3c 100%) !important;
+  background: #0f1c3c !important;
   color: #ffffff !important;
-  border: 2px solid #c9a24a !important;
-  box-shadow: 0 4px 14px rgba(15, 28, 60, 0.35) !important;
-  font-weight: 800 !important;
+  border: 1px solid #c9a24a !important;
+  box-shadow: 0 2px 6px rgba(15, 28, 60, 0.2) !important;
+  font-weight: 700 !important;
 }
 
 /* תגיות סוג מסמך (Document Types) */
@@ -675,17 +676,17 @@ button, [type=button], [type=reset], [type=submit] {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  padding: 6px 16px !important;
-  border-radius: 9999px !important;
+  padding: 5px 14px !important;
+  border-radius: 6px !important;
   background: #F1F5F9 !important;
   color: #334155 !important;
-  border: 1.5px solid #CBD5E1 !important;
+  border: 1px solid #CBD5E1 !important;
   font-family: 'Assistant', sans-serif !important;
-  font-size: 13px !important;
-  font-weight: 700 !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
   white-space: nowrap !important;
   cursor: pointer !important;
-  transition: all 0.2s ease !important;
+  transition: all 0.15s ease !important;
 }
 
 .pk-types button:hover,
@@ -701,9 +702,9 @@ button, [type=button], [type=reset], [type=submit] {
 .pk-ty.is-on {
   background: #c9a24a !important;
   color: #0f1c3c !important;
-  border: 2px solid #b8902f !important;
-  font-weight: 800 !important;
-  box-shadow: 0 2px 8px rgba(201, 162, 74, 0.4) !important;
+  border: 1px solid #b8902f !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 4px rgba(201, 162, 74, 0.3) !important;
 }
 
 /* 3. כפתורי איפוס וניקוי סינונים - צבע חם מודגש עם מסגרת זהב */
@@ -715,14 +716,14 @@ button, [type=button], [type=reset], [type=submit] {
   gap: 6px !important;
   background: #fff8e6 !important;
   color: #8c6b1f !important;
-  border: 1.5px solid #c9a24a !important;
-  border-radius: 9999px !important;
-  padding: 5px 16px !important;
-  font-size: 12.5px !important;
-  font-weight: 800 !important;
+  border: 1px solid #c9a24a !important;
+  border-radius: 8px !important;
+  padding: 5px 14px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
   cursor: pointer !important;
-  transition: all 0.2s ease !important;
-  box-shadow: 0 2px 6px rgba(201, 162, 74, 0.15) !important;
+  transition: all 0.15s ease !important;
+  box-shadow: 0 1px 3px rgba(201, 162, 74, 0.1) !important;
 }
 
 .pk-resetall:hover,
@@ -739,24 +740,23 @@ button, [type=button], [type=reset], [type=submit] {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: linear-gradient(135deg, #1b2557 0%, #0f1c3c 100%) !important;
+  background: #0f1c3c !important;
   color: #e2c27a !important;
-  border: 2px solid #c9a24a !important;
-  border-radius: 9999px;
-  padding: 9px 22px;
-  font-size: 13.5px;
-  font-weight: 800;
+  border: 1px solid #c9a24a !important;
+  border-radius: 10px;
+  padding: 8px 20px;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 14px -3px rgba(15, 28, 60, 0.4);
+  transition: all 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 1px 3px rgba(15, 28, 60, 0.15);
   text-decoration: none;
 }
 .btn-primary:hover, .mashanet-btn-primary:hover {
-  background: linear-gradient(135deg, #22336b 0%, #172a59 100%) !important;
+  background: #172a59 !important;
   border-color: #e2c27a !important;
   color: #ffffff !important;
   transform: translateY(-1px);
-  box-shadow: 0 8px 22px -4px rgba(15, 28, 60, 0.5);
 }
 
 /* 5. כפתור משני (Secondary Button) - רקע בהיר מודגש עם מסגרת ברורה */
@@ -767,22 +767,21 @@ button, [type=button], [type=reset], [type=submit] {
   gap: 8px;
   background: #EEF3FA !important;
   color: #0f1c3c !important;
-  border: 1.5px solid #CAD5E8 !important;
-  border-radius: 9999px;
+  border: 1px solid #CAD5E8 !important;
+  border-radius: 10px;
   padding: 8px 18px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 4px rgba(15, 28, 60, 0.06);
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(15, 28, 60, 0.04);
   text-decoration: none;
 }
 .btn-secondary:hover, .mashanet-btn-secondary:hover {
   background: #E2EAF6 !important;
   border-color: #c9a24a !important;
-  color: #c9a24a !important;
+  color: #8c6b1f !important;
   transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgba(15, 28, 60, 0.12);
 }
 
 /* 6. כפתורי המערכת של תבנית משא״נט (.pk-btn, .hlt-btn) */
@@ -791,24 +790,24 @@ button, [type=button], [type=reset], [type=submit] {
   align-items: center !important;
   justify-content: center !important;
   gap: 8px !important;
-  padding: 8px 20px !important;
-  border-radius: 9999px !important;
+  padding: 7px 18px !important;
+  border-radius: 10px !important;
   font-family: 'Assistant', sans-serif !important;
-  font-size: 14px !important;
-  font-weight: 700 !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
   cursor: pointer !important;
-  transition: all 0.2s ease !important;
-  box-shadow: 0 2px 6px rgba(15, 28, 60, 0.12) !important;
+  transition: all 0.15s ease !important;
+  box-shadow: 0 1px 3px rgba(15, 28, 60, 0.08) !important;
   text-decoration: none !important;
 }
 
 .pk-btn.pri, a.pk-btn.pri, button.pk-btn.pri {
-  background: linear-gradient(135deg, #1b2557 0%, #0f1c3c 100%) !important;
+  background: #0f1c3c !important;
   color: #e2c27a !important;
-  border: 2px solid #c9a24a !important;
+  border: 1px solid #c9a24a !important;
 }
 .pk-btn.pri:hover, a.pk-btn.pri:hover, button.pk-btn.pri:hover {
-  background: linear-gradient(135deg, #22336b 0%, #172a59 100%) !important;
+  background: #172a59 !important;
   color: #ffffff !important;
   border-color: #e2c27a !important;
   transform: translateY(-1px) !important;
@@ -818,7 +817,7 @@ button, [type=button], [type=reset], [type=submit] {
 .pk-btn.ghost, a.pk-btn.ghost, button.pk-btn.ghost {
   background: #EEF3FA !important;
   color: #0f1c3c !important;
-  border: 1.5px solid #CAD5E8 !important;
+  border: 1px solid #CAD5E8 !important;
 }
 .pk-btn.sec:hover, a.pk-btn.sec:hover, button.pk-btn.sec:hover,
 .pk-btn.ghost:hover, a.pk-btn.ghost:hover, button.pk-btn.ghost:hover {
@@ -832,12 +831,12 @@ button, [type=button], [type=reset], [type=submit] {
   display: inline-flex !important;
   align-items: center !important;
   gap: 8px !important;
-  padding: 9px 20px !important;
-  border-radius: 9999px !important;
-  font-weight: 800 !important;
-  font-size: 13.5px !important;
+  padding: 8px 18px !important;
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
   cursor: pointer !important;
-  transition: all 0.2s ease !important;
+  transition: all 0.15s ease !important;
 }
 
 .hlt-btn-ghost {
@@ -1044,4 +1043,28 @@ section[class*="bg-[#0F1C3C]"] h2,
   padding: 6px 10px !important;
   font-size: 12.5px !important;
   border-radius: 8px !important;
+}
+
+/* ================= סרט נע אנכי לתמונות הגלריה ב-HeroBanner ================= */
+@keyframes tickerDown {
+  0% { transform: translateY(-50%); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes tickerUp {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-50%); }
+}
+
+.animate-ticker-down {
+  animation: tickerDown 26s linear infinite;
+}
+
+.animate-ticker-up {
+  animation: tickerUp 26s linear infinite;
+}
+
+.ticker-container:hover .animate-ticker-down,
+.ticker-container:hover .animate-ticker-up {
+  animation-play-state: paused;
 }

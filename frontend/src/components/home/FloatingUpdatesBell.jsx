@@ -37,113 +37,89 @@ export const FloatingUpdatesBell = ({ onNavigate }) => {
     };
   }, [isOpen]);
 
-const content = (
-  <div
-    className="fixed bottom-6 right-6 sm:bottom-10 sm:right-10 z-[99999] pointer-events-auto"
-    dir="rtl"
-  >
-    {/* Updates Panel */}
-    {isOpen && (
-      <div
-        className="
-          absolute
-          bottom-full
-          right-0
-          mb-4
-          w-[320px]
-          sm:w-[350px]
-          max-w-[calc(100vw-48px)]
-          shadow-2xl
-          animate-in
-          fade-in
-          slide-in-from-bottom-3
-          duration-200
-        "
-      >
-        <UpdatesFeedWidget
-          activeContext={null}
-          onNavigate={(v) => {
-            setIsOpen(false);
-            onNavigate?.(v);
-          }}
-          onClose={() => setIsOpen(false)}
-        />
-      </div>
-    )}
-
-    {/* Floating Bell Button */}
-    <button
-      type="button"
-      onClick={() => setIsOpen((prev) => !prev)}
-      className={`
-        relative
-        h-14 px-6
-        sm:h-16 sm:px-8
-        rounded-full
-        bg-gradient-to-br
-        from-[#1b2557]
-        via-[#15234e]
-        to-[#0f1c3c]
-        hover:from-[#243577]
-        hover:to-[#172a59]
-        text-[#e2c27a]
-        border-2
-        border-[#c9a24a]
-        shadow-[0_8px_28px_rgba(15,28,60,0.65)]
-        flex
-        items-center
-        justify-center
-        cursor-pointer
-        transition-all
-        hover:scale-105
-        active:scale-95
-        group
-        ${!isOpen ? 'animate-bounce' : ''}
-      `}
-      style={{ animationDuration: '2.5s' }}
-      title="מרכז העדכונים"
-      aria-label="מרכז העדכונים"
-      aria-expanded={isOpen}
+  const content = (
+    <div
+      className="fixed bottom-6 right-6 sm:bottom-8 right-8 z-[99999] pointer-events-auto"
+      dir="rtl"
     >
-      <span className="relative">
-        <Bell
+      {/* Updates Panel */}
+      {isOpen && (
+        <div
           className="
-            w-6 h-6
-            sm:w-7 sm:h-7
-            group-hover:rotate-12
-            transition-transform
+            absolute
+            bottom-full
+            right-0
+            mb-3
+            w-[330px]
+            sm:w-[360px]
+            max-w-[calc(100vw-36px)]
+            shadow-2xl
+            animate-in
+            fade-in
+            slide-in-from-bottom-2
+            duration-150
+            rounded-2xl
+            overflow-hidden
           "
-        />
-
-        {updatesCount > 0 ? (
-          <span
-            className="
-              absolute -top-3 -right-3
-              min-w-[22px] h-[22px]
-              px-1 rounded-full
-              bg-red-600 text-white
-              font-black text-[11px]
-              flex items-center justify-center
-              border-2 border-[#0f1c3c]
-              shadow-md tabular-nums
-            "
-          >
-            {updatesCount}
-          </span>
-        ) : (
-          <span
-            className="
-              absolute -top-1 -right-1
-              w-3 h-3 rounded-full
-              bg-[#c9a24a]
-              border border-[#0f1c3c]
-            "
+        >
+          <UpdatesFeedWidget
+            activeContext={null}
+            onNavigate={(v) => {
+              setIsOpen(false);
+              onNavigate?.(v);
+            }}
+            onClose={() => setIsOpen(false)}
           />
+        </div>
+      )}
+
+      {/* Floating Bell Button - Anchored right, bouncing, wider with generous padding */}
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className={`
+          relative
+          px-5 py-3
+          sm:px-6 sm:py-3.5
+          rounded-full
+          bg-[#0f1c3c]
+          hover:bg-[#172a59]
+          text-[#e2c27a]
+          border-2 border-[#c9a24a]
+          shadow-xl hover:shadow-2xl
+          flex
+          items-center
+          gap-2.5 sm:gap-3
+          cursor-pointer
+          transition-all duration-200
+          group
+          ${!isOpen ? 'animate-bounce' : ''}
+        `}
+        title="מרכז העדכונים וההתראות"
+        aria-label="מרכז העדכונים וההתראות"
+        aria-expanded={isOpen}
+      >
+        <div className="relative shrink-0 flex items-center justify-center">
+          <Bell className="w-5 h-5 text-[#e2c27a]" />
+          {updatesCount > 0 ? (
+            <span className="absolute -top-1 -end-1 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-[#0f1c3c]" />
+          ) : (
+            <span className="absolute -top-0.5 -end-0.5 w-2 h-2 rounded-full bg-[#c9a24a]" />
+          )}
+        </div>
+
+        <span className="text-xs sm:text-sm font-bold text-white whitespace-nowrap">
+          מבזקים והתראות
+        </span>
+
+        {updatesCount > 0 && (
+          <span className="px-2 py-0.5 rounded-full bg-[#c9a24a] text-[#0f1c3c] font-black text-xs tabular-nums shadow-xs">
+            <bdi dir="ltr">{updatesCount}</bdi>
+          </span>
         )}
-      </span>
-    </button>
-  </div>
-);
+      </button>
+    </div>
+  );
 
   return typeof document !== 'undefined'
     ? createPortal(content, document.body)

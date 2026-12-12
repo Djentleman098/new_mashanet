@@ -20,9 +20,68 @@ set "VENV_DIR=%DEPLOY_DIR%\venv"
 
 REM Check prerequisites
 echo [1/10] Checking prerequisites...
-where python >nul 2>nul
-if %ERRORLEVEL% NEQ 0 (
-    echo ERROR: Python is not installed or not in PATH
+
+REM Detect working Python command (avoiding WindowsApps 0-byte store stub)
+set "SYS_PYTHON="
+
+REM 1. Check py -3 or py launcher
+py -3 -c "import sys; sys.exit(0)" >nul 2>nul
+if !ERRORLEVEL! EQU 0 (
+    set "SYS_PYTHON=py -3"
+) else (
+    py -c "import sys; sys.exit(0)" >nul 2>nul
+    if !ERRORLEVEL! EQU 0 (
+        set "SYS_PYTHON=py"
+    )
+)
+
+REM 2. Check python command in PATH
+if not defined SYS_PYTHON (
+    python -c "import sys; sys.exit(0)" >nul 2>nul
+    if !ERRORLEVEL! EQU 0 (
+        set "SYS_PYTHON=python"
+    )
+)
+
+REM 3. Check AppData\Local\Python\bin
+if not defined SYS_PYTHON (
+    if exist "%LOCALAPPDATA%\Python\bin\python.exe" (
+        "%LOCALAPPDATA%\Python\bin\python.exe" -c "import sys; sys.exit(0)" >nul 2>nul
+        if !ERRORLEVEL! EQU 0 (
+            set "SYS_PYTHON=%LOCALAPPDATA%\Python\bin\python.exe"
+        )
+    )
+)
+
+REM 4. Check AppData\Local\Programs\Python
+if not defined SYS_PYTHON (
+    for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python*") do (
+        if not defined SYS_PYTHON if exist "%%~D\python.exe" (
+            "%%~D\python.exe" -c "import sys; sys.exit(0)" >nul 2>nul
+            if !ERRORLEVEL! EQU 0 set "SYS_PYTHON=%%~D\python.exe"
+        )
+    )
+)
+
+REM 5. Check Program Files
+if not defined SYS_PYTHON (
+    for /d %%D in ("%ProgramFiles%\Python*") do (
+        if not defined SYS_PYTHON if exist "%%~D\python.exe" (
+            "%%~D\python.exe" -c "import sys; sys.exit(0)" >nul 2>nul
+            if !ERRORLEVEL! EQU 0 set "SYS_PYTHON=%%~D\python.exe"
+        )
+    )
+)
+
+REM 6. Fallback to existing backend\venv
+if not defined SYS_PYTHON (
+    if exist "%BACKEND_DIR%\venv\Scripts\python.exe" (
+        set "SYS_PYTHON=%BACKEND_DIR%\venv\Scripts\python.exe"
+    )
+)
+
+if not defined SYS_PYTHON (
+    echo ERROR: Python is not installed or not working
     pause
     exit /b 1
 )
@@ -33,6 +92,11 @@ if %ERRORLEVEL% NEQ 0 (
     pause
     exit /b 1
 )
+
+echo Python interpreter: !SYS_PYTHON!
+!SYS_PYTHON! --version
+echo Node.js: node --version
+node --version
 
 REM Check IIS availability
 echo.
@@ -125,9 +189,23 @@ if not exist "%DEPLOY_DIR%\db\files" (
 REM Setup Python environment
 echo.
 echo [6/10] Setting up Python environment...
-if not exist "%VENV_DIR%" (
+if not exist "%VENV_DIR%\Scripts\python.exe" (
     echo Creating virtual environment...
-    python -m venv "%VENV_DIR%"
+    if exist "%VENV_DIR%" rmdir /s /q "%VENV_DIR%" >nul 2>nul
+    !SYS_PYTHON! -m venv "%VENV_DIR%"
+)
+
+if not exist "%VENV_DIR%\Scripts\python.exe" (
+    if exist "%BACKEND_DIR%\venv\Scripts\python.exe" (
+        echo Copying working pre-existing venv from backend\venv...
+        xcopy /E /I /Y "%BACKEND_DIR%\venv\*" "%VENV_DIR%\" >nul
+    )
+)
+
+if not exist "%VENV_DIR%\Scripts\python.exe" (
+    echo ERROR: Python virtual environment executable not found at "%VENV_DIR%\Scripts\python.exe"
+    pause
+    exit /b 1
 )
 
 call "%VENV_DIR%\Scripts\activate.bat"

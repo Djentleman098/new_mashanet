@@ -223,8 +223,8 @@ const handleNavigate = (view, targetSectionId = null, options = {}) => {
 #### Screen Identifier Mapping
 | Route Identifier (`view`) | Target Component | Purpose |
 |---------------------------|------------------|---------|
-| `'home'` | `HomePage.jsx` | Hero banner, mission & vision, quick links |
-| `'torah'` | `TorahPage.jsx` | Operational doctrine documents (`section_key = 'torah'`) |
+| `'home'` | `HomePage.jsx` | Hero banner with live tickers, mission & vision, quick links |
+| `'torah'` | `TorahPage.jsx` | מאגר הידע החיילי — Knowledge repository & operational doctrine (`section_key = 'torah'`) |
 | `'hatmaa'` | `HatmaaPage.jsx` | Training packages (`section_key = 'hadracha'`) |
 | `'maarachot'` | `MaarachotPage.jsx` | Two tabs: system versions & incidents/outages |
 | `'segal'` | `SegalPage.jsx` | Two tabs: dashboards & personnel military commands |
@@ -287,6 +287,21 @@ This core administration component renders a complete CRUD table for any entity 
 1. **Defensive Object Protection**: Prevents Minified React Error #31 by converting objects in cells to readable strings (`matched?.label || rawVal.title || rawVal.name`).
 2. **File & Image Uploading**: Automatically triggers `api.file.upload()` before record creation and associates the returned file path.
 3. **Batch Image Uploading (העלאה במסה)**: When `entity === 'gallery_images'`, a dedicated batch form allows selecting multiple images simultaneously, applying a common subject and description, and streaming progress bar uploads.
+4. **Display Mode Switcher for Dvar HaMefaked**: In `commander_message`, the `display_mode` attribute controls whether the record is rendered as free text or an embedded PDF document.
+
+### 3.4 HeroBanner Gallery Tickers & User Tracking
+Location: `frontend/src/components/HeroBanner.jsx` & `frontend/src/App.jsx`
+
+1. **Dual Running Vertical Image Tickers**:
+   - The main Hero stage features dual seamless vertical marquees showcasing the latest 10 uploaded gallery photos.
+   - **Right Side**: Moves top-to-bottom (`animate-ticker-down`).
+   - **Left Side**: Moves bottom-to-top (`animate-ticker-up`).
+   - Hovering over either ticker pauses the scroll. Clicking anywhere on the ticker immediately navigates to the Gallery view (`'gallery'`), eliminating redundant buttons on the homepage.
+2. **Logged-in User Identity Display**:
+   - The trailing end of `Navbar.jsx` renders a chip displaying the authenticated sAMAccountName / username with a badge for administrators (`מנהל`).
+3. **Usage and Session Monitoring**:
+   - `App.jsx` dispatches a `session_start` event on initial browser launch (guarded by `sessionStorage`).
+   - On every client-side view transition, `App.jsx` dispatches a `page_view` event to `/api/auth/activity`.
 
 ---
 
@@ -393,6 +408,26 @@ All API endpoints require active session authentication. In local development wi
     { "uuid": "e4c18495-e224-51f2-0659-d3c730c4d502", "role": "read_only" }
   ]
   ```
+
+#### `POST /api/auth/activity`
+- **Purpose**: Log user interaction for usage monitoring and portal audit.
+- **Request Body**:
+  ```json
+  {
+    "action_type": "session_start | page_view",
+    "page_name": "home | torah | koad | maarachot | ...",
+    "details": "Optional context description"
+  }
+  ```
+- **Response**:
+  ```json
+  { "status": "success", "username": "johnatan", "action_type": "session_start", "page_name": "home" }
+  ```
+
+#### `GET /api/auth/activity`
+- **Purpose**: Retrieve recent activity logs for auditing.
+- **Query Params**: `limit` (default: 100).
+- **Response**: Array of usage log objects sorted by `created_at` descending.
 
 ---
 
@@ -650,9 +685,43 @@ create table "contact" (
     order_ integer,
     active boolean default true not null
 );
+
+-- Commander Message (דבר המפקד) - supports free text or embedded PDF preview
+create table "commander_message" (
+    uuid uuid primary key default gen_random_uuid(),
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null,
+    deleted_at timestamp,
+    title varchar not null,
+    badge varchar,
+    author varchar,
+    letter_date timestamp,
+    quote varchar,
+    description varchar,
+    file_path varchar,
+    display_mode varchar default 'text'  -- 'text' for free-text body, 'pdf' for embedded PDF viewer
+);
+
+-- Usage and Activity Logs (ניטור שימושיות)
+create table "usage_logs" (
+    uuid uuid primary key default gen_random_uuid(),
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null,
+    deleted_at timestamp,
+    username varchar not null,
+    action_type varchar not null,       -- 'session_start' (site entry) | 'page_view' (navigation)
+    page_name varchar,                  -- 'home', 'torah', 'koad', etc.
+    details varchar
+);
 ```
 
-### 6.3 Backup and Recovery
+### 6.3 Database Migrations and Changes Log (`db/db_changes.sql`)
+All incremental DDL schema alterations are tracked in `db/db_changes.sql`. To execute migrations in local or production environments:
+```powershell
+python -c "import duckdb, pathlib; conn = duckdb.connect('db/mashanet.duckdb'); conn.execute(pathlib.Path('db/db_changes.sql').read_text(encoding='utf-8')); conn.close()"
+```
+
+### 6.4 Backup and Recovery
 To backup the database safely without stopping readers:
 1. Ensure no heavy writes are running.
 2. Copy `db/mashanet.duckdb` to `db/backups/mashanet_YYYYMMDD_HHMM.duckdb`.
@@ -662,17 +731,70 @@ To backup the database safely without stopping readers:
 
 ## 7. Authentication and Authorization
 
-### 7.1 Identification Strategy
-- **Development Mode**: Configured by `DEV_USERNAME=admin` in `.env`. All requests bypass external validation and assume the configured identity with `admin` permissions.
-- **Production Mode (IIS)**: Windows Authentication is enabled in IIS. IIS populates the server variables `REMOTE_USER` and headers `remote-user` / `x-remote-user`. The backend extracts the user's sAMAccountName (`DOMAIN\user` -> `user`).
+### 7.1 Identification Strategy & Integrated Windows Authentication (IWA)
+- **Production Mode (IIS / Closed Military Environment)**:
+  - Integrated Windows Authentication (IWA) using Kerberos or NTLM negotiation at the HTTP transport layer.
+  - Microsoft IIS authenticates domain users against Active Directory domain controllers.
+  - The reverse proxy configuration in `IIS/web.config` extracts the authenticated server variable `{AUTH_USER}` or `{REMOTE_USER}` (e.g. `CORP\s8638260`) and injects headers `x-remote-user: {AUTH_USER}` and `remote-user: {AUTH_USER}` when forwarding requests to the FastAPI backend.
+  - The backend (`current_username` in `backend/src/services/auth.py`) strips the domain prefix and normalizes the sAMAccountName (e.g., `s8638260`).
+- **Development & Local Testing Mode (Outside the Domain)**:
+  - Outside the closed network, Active Directory domain controllers are typically unreachable. To enable seamless local testing of any user identity and role:
+    1. **Interactive UI User Switcher (Recommended)**: Clicking the user chip in the Navbar opens the *"בדיקת IWA וסימולציית משתמשים"* dialog. Developers can click any preset (`admin`, `s8638260`, `tohad_user`, `tovam_user`, etc.) or type any custom username. The selected identity is stored in `localStorage` under `mashanet_dev_user` and transmitted on all API calls via the `x-client-username` HTTP header intercepted by Axios.
+    2. **Via `.env` Configuration**: Set `DEV_USERNAME=s8638260` in `backend/.env`.
+    3. **Precedence**: `x-client-username` (browser header) > `DEV_USERNAME` (`.env`) > `remote-user` / `x-remote-user` (IIS IWA) > fallback default `'admin'`.
 
 ### 7.2 Active Directory Validation
 If `AD_SERVER` is populated in `.env`, `backend/src/services/auth.py` queries Active Directory over LDAPS using service account credentials (`AD_SERVICE_USER` / `AD_SERVICE_PASSWORD`) to extract `displayName`, `mail`, `department`, and `memberOf` group memberships.
 
-### 7.3 Role Permissions Matrix
-- **`admin`**: Full access to all endpoints, tables, uploads, updates, and backoffice administration.
-- **`read_only`**: Access restricted to `GET` endpoints for non-sensitive resources (cannot read `auth`, `role`, or `visits`).
-- **Unassigned / Guest**: Read-only access to portal loader and view endpoints; cannot access admin screens or invoke write endpoints.
+### 7.3 Role-Based Access Control (RBAC) Matrix & Configuration
+Role permissions are managed centrally in `backend/src/config.py` in the `ROLE_PERMISSIONS` dictionary, mirroring the declarative structure of `SCREEN_MAP`.
+
+#### Branch Roles and Permitted Tables:
+1. **מנהלן (Admin)**: Full unrestricted read, write, edit, and delete permissions across all tables (`['*']`).
+2. **ענף תוה"ד**:
+   - `updates` (עדכונים והתראות)
+   - `commander_message` (דבר המפקד)
+   - `documents_torah` (מסמכי תורה)
+   - `documents_tachkirim` / `reviews` (מסמכי תחקירים)
+   - `moreshet_articles` (כתבות מורשת)
+3. **ענף תוב"ם**:
+   - `links` (לינקים למערכות)
+   - `updates` (עדכונים והתראות)
+   - `documents_hadracha` (מסמכי הדרכה)
+   - `references` (אסמכתאות)
+   - `system_versions` (גרסאות מערכת)
+   - `league_scores` (ציוני מדדי משא"ן)
+   - `contact` (ערוצי קשר)
+   - `gallery_images` (תמונות גלריה)
+4. **ענף כ"א**:
+   - `updates` (עדכונים והתראות)
+   - `documents_segal` (פקודות סגל)
+   - `segal_dashboards` (דשבים סגל)
+5. **ענף ביקורת אכ"א**:
+   - `updates` (עדכונים והתראות)
+   - `assessments` (ביקורות)
+6. **בה"ד 11**:
+   - `updates` (עדכונים והתראות)
+   - `moreshet_articles` (כתבות מורשת)
+7. **רמ"ד הו"ב**:
+   - `documents_tachkirim` / `reviews` (מסמכי תחקירים)
+
+#### Backoffice Administration Partitioning (`AdminPage.jsx`):
+- **Role-Filtered View**: Non-admin users strictly see only the tables assigned to their branch.
+- **Admin-Only Isolation**: The user permissions table (`auth`), usage monitoring logs (`usage_logs`), and system lookup tables (`categories`, `subjects`, `domains`, etc.) are isolated under the admin-only lookups tab, accessible exclusively to `מנהלן` / `admin`.
+
+### 7.4 Direct Link Sharing & Deep Routing
+Deep link sharing allows copying permanent URLs to specific rows and items across the portal:
+- **דבר המפקד**: `?view=koad&id={letter_uuid}` — auto-selects the letter and scrolls the sheet into view.
+- **מאגר הידע**: `?view=torah&id={doc_uuid}` — scrolls to the document row with visual highlight.
+- **הדרכה**: `?view=hatmaa&id={doc_uuid}` — scrolls to the training pack with visual highlight.
+- **גרסאות מערכת**: `?view=maarachot&tab=versions&id={version_uuid}` — scrolls to the version row with visual highlight.
+- **סגל**:
+  - `?view=segal&tab=dashboards&id={dashboard_uuid}` — selects and scrolls to the specific dashboard/gantt.
+  - `?view=segal&tab=commands&id={command_uuid}` — switches to commands tab and highlights the command.
+- **תחקירים**: `?view=tachkirim&id={tachkir_uuid}` — scrolls to the debrief row with visual highlight.
+- **כתבות במורשת**: `?view=moreshet&article={article_id}` — automatically opens the broadsheet reader modal for the article.
+
 
 ---
 
@@ -820,11 +942,21 @@ Run `deploy_local.bat` from a Windows Command Prompt with administrative rights:
 2. Copies `IIS/web.config` configured with URL Rewrite rules for reverse proxying `/api/*` requests to FastAPI on `127.0.0.1:8000`.
 3. Configures IIS site to serve the compiled frontend as static files directly for maximum throughput.
 
+### 10.4 Executing Database Migrations (`db/db_changes.sql`)
+When database schema changes are introduced (such as new tables or new columns), run the migration script on your local or deployment DuckDB file:
+```powershell
+python -c "import duckdb, pathlib; conn = duckdb.connect('db/mashanet.duckdb'); conn.execute(pathlib.Path('db/db_changes.sql').read_text(encoding='utf-8')); conn.close()"
+```
+
 ---
 
 ## 11. Troubleshooting Guide
 
-### 11.1 Minified React Error #31 (`object with keys {uuid, title}`)
+### 11.1 WindowsApps Python Dummy Stub ("The system cannot find the path specified" / Exit Code 49)
+- **Cause**: Windows 10/11 includes 0-byte execution aliases at `%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe`. If listed before real Python in `PATH`, batch scripts invoking `python` fail silently or return exit code 49 without creating virtual environments.
+- **Solution**: The deployment scripts (`deploy_local.bat`, `deploy_iis.bat`, `scripts/start.bat`) automatically detect working interpreters by testing `py -3`, `python -c "import sys"`, and `%LOCALAPPDATA%\Python\bin\python.exe` directly, falling back to copying `backend/venv` if venv creation fails.
+
+### 11.2 Minified React Error #31 (`object with keys {uuid, title}`)
 - **Cause**: An object was passed directly as a React child in JSX (e.g. `{item}` or `{command}` instead of `{command.title}` or `{command.name}`).
 - **Solution**: Check the component mapping over lookup items or table cells. Ensure that only primitive strings or numbers are passed into `{child}`. In `GenericTableManager.jsx`, use the defensive wrapper:
   ```javascript

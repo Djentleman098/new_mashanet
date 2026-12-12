@@ -4,22 +4,17 @@ import { api } from '../../api/axiosClient';
 // מדליון כחול כהה וזהב תואם לשקף הסיום (עיגול נייבי כהה עם טבעת זהב כפולה ואייקון זהב)
 const NavyGoldBadge = ({ children }) => (
   <div
-    className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-[#E5C474] shrink-0 overflow-hidden transition-transform group-hover:scale-105"
+    className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-[#E5C474] shrink-0 overflow-hidden"
     style={{
       background: 'radial-gradient(circle at 35% 28%, #1C2E62 0%, #0D1838 68%, #070E23 100%)',
       border: '2px solid #D5B363',
-      boxShadow: '0 0 0 1px rgba(15, 28, 60, 0.2), 0 6px 14px -4px rgba(12, 21, 48, 0.5)',
+      boxShadow: '0 0 0 1px rgba(15, 28, 60, 0.2), 0 4px 10px -2px rgba(12, 21, 48, 0.4)',
     }}
   >
     {/* טבעת זהב פנימית דקה */}
     <span
       aria-hidden="true"
       className="absolute inset-[2.5px] rounded-full border border-[#E5C474]/45 pointer-events-none"
-    />
-    {/* הברקה אלכסונית עדינה בתחתית המדליון */}
-    <span
-      aria-hidden="true"
-      className="absolute -bottom-2 -right-3 w-12 h-2.5 rotate-[-28deg] bg-gradient-to-r from-transparent via-[#E5C474]/40 to-transparent pointer-events-none"
     />
     <span className="relative z-10 flex items-center justify-center">{children}</span>
   </div>
@@ -234,10 +229,10 @@ export const StandAtYourServiceBoard = () => {
       {/* Main Title + Gold Underline */}
       <div className="text-center relative z-10 mb-5 sm:mb-6">
         <h1
-          className="text-3xl sm:text-4xl font-extrabold text-[#15244E] tracking-wide"
+          className="text-3xl sm:text-4xl font-bold text-[#15244E]"
           style={{ fontFamily: "'Playpen Sans Hebrew', 'Frank Ruhl Libre', serif" }}
         >
-          עומדים לרשותכם.
+          עומדים לרשותכם
         </h1>
         <svg
           viewBox="0 0 320 18"
@@ -270,16 +265,16 @@ export const StandAtYourServiceBoard = () => {
           {/* Item 1: תמיכה ושירות בדיגיטל */}
           <div
             onClick={() => handleClick(itemWhatsapp)}
-            className={`flex flex-col items-center text-center px-4 group transition-transform ${
-              itemWhatsapp.clickable ? 'cursor-pointer hover:scale-105' : 'cursor-default select-none'
+            className={`flex flex-col items-center text-center px-4 group ${
+              itemWhatsapp.clickable ? 'cursor-pointer' : 'cursor-default select-none'
             }`}
           >
             <NavyGoldBadge>{renderBadgeIcon(itemWhatsapp.icon)}</NavyGoldBadge>
-            <h2 className="mt-3 text-sm sm:text-base font-black text-[#15244E] group-hover:text-[#8C671E] transition-colors">
+            <h2 className="mt-3 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
               {itemWhatsapp.title}
             </h2>
             {itemWhatsapp.subtitle && (
-              <span className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-[#1C2A57]" dir="ltr">
+              <span className="mt-0.5 text-sm sm:text-base font-semibold font-mono tabular-nums text-[#1C2A57]" dir="ltr">
                 {itemWhatsapp.subtitle}
               </span>
             )}
@@ -288,12 +283,12 @@ export const StandAtYourServiceBoard = () => {
           {/* Item 2: תמיכה בתקלות מערכת */}
           <div
             onClick={() => handleClick(itemMonitor)}
-            className={`flex flex-col items-center text-center px-4 group transition-transform ${
-              itemMonitor.clickable ? 'cursor-pointer hover:scale-105' : 'cursor-default select-none'
+            className={`flex flex-col items-center text-center px-4 group ${
+              itemMonitor.clickable ? 'cursor-pointer' : 'cursor-default select-none'
             }`}
           >
             <NavyGoldBadge>{renderBadgeIcon(itemMonitor.icon)}</NavyGoldBadge>
-            <h2 className="mt-3 text-sm sm:text-base font-black text-[#15244E] group-hover:text-[#8C671E] transition-colors">
+            <h2 className="mt-3 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
               {itemMonitor.title}
             </h2>
             {itemMonitor.subtitle && (
@@ -318,12 +313,12 @@ export const StandAtYourServiceBoard = () => {
           {/* Instagram */}
           <div
             onClick={() => handleClick(itemInstagram)}
-            className={`flex flex-col items-center text-center px-3 group transition-transform ${
-              itemInstagram.clickable ? 'cursor-pointer hover:scale-105' : 'cursor-default select-none'
+            className={`flex flex-col items-center text-center px-3 group ${
+              itemInstagram.clickable ? 'cursor-pointer' : 'cursor-default select-none'
             }`}
           >
             <NavyGoldBadge>{renderBadgeIcon(itemInstagram.icon)}</NavyGoldBadge>
-            <span className="mt-3 text-sm font-bold text-[#15244E] tracking-wide" dir="ltr">
+            <span className="mt-3 text-sm font-semibold text-[#15244E]" dir="ltr">
               {itemInstagram.title}
             </span>
           </div>
@@ -331,12 +326,12 @@ export const StandAtYourServiceBoard = () => {
           {/* TikTok */}
           <div
             onClick={() => handleClick(itemTiktok)}
-            className={`flex flex-col items-center text-center px-3 group transition-transform ${
-              itemTiktok.clickable ? 'cursor-pointer hover:scale-105' : 'cursor-default select-none'
+            className={`flex flex-col items-center text-center px-3 group ${
+              itemTiktok.clickable ? 'cursor-pointer' : 'cursor-default select-none'
             }`}
           >
             <NavyGoldBadge>{renderBadgeIcon(itemTiktok.icon)}</NavyGoldBadge>
-            <span className="mt-3 text-sm font-bold text-[#15244E] tracking-wide" dir="ltr">
+            <span className="mt-3 text-sm font-semibold text-[#15244E]" dir="ltr">
               {itemTiktok.title}
             </span>
           </div>
@@ -344,12 +339,12 @@ export const StandAtYourServiceBoard = () => {
           {/* Facebook */}
           <div
             onClick={() => handleClick(itemFacebook)}
-            className={`flex flex-col items-center text-center px-3 group transition-transform ${
-              itemFacebook.clickable ? 'cursor-pointer hover:scale-105' : 'cursor-default select-none'
+            className={`flex flex-col items-center text-center px-3 group ${
+              itemFacebook.clickable ? 'cursor-pointer' : 'cursor-default select-none'
             }`}
           >
             <NavyGoldBadge>{renderBadgeIcon(itemFacebook.icon)}</NavyGoldBadge>
-            <span className="mt-3 text-xs sm:text-sm font-bold text-[#15244E] leading-snug">
+            <span className="mt-3 text-xs sm:text-sm font-semibold text-[#15244E] leading-snug">
               {itemFacebook.title}
             </span>
           </div>
@@ -378,16 +373,16 @@ export const StandAtYourServiceBoard = () => {
           <div className="flex flex-col items-center text-center px-4">
             <div
               onClick={() => handleClick(itemEmail)}
-              className={`flex flex-col items-center group transition-transform ${
-                itemEmail.clickable ? 'cursor-pointer hover:scale-105' : 'cursor-default select-none'
+              className={`flex flex-col items-center group ${
+                itemEmail.clickable ? 'cursor-pointer' : 'cursor-default select-none'
               }`}
             >
               <NavyGoldBadge>{renderBadgeIcon(itemEmail.icon)}</NavyGoldBadge>
-              <h3 className="mt-2.5 text-sm sm:text-base font-black text-[#15244E] group-hover:text-[#8C671E]">
+              <h3 className="mt-2.5 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
                 {itemEmail.title}
               </h3>
               {itemEmail.subtitle && (
-                <span className="mt-0.5 text-xs sm:text-sm font-semibold text-[#1C2A57]">
+                <span className="mt-0.5 text-xs sm:text-sm font-medium text-[#1C2A57]">
                   {itemEmail.subtitle}
                 </span>
               )}
@@ -398,15 +393,15 @@ export const StandAtYourServiceBoard = () => {
           <div className="flex flex-col items-center text-center px-4">
             <div
               onClick={() => handleClick(itemSupport360)}
-              className={`flex flex-col items-center group transition-transform ${
-                itemSupport360.clickable ? 'cursor-pointer hover:scale-105' : 'cursor-default select-none'
+              className={`flex flex-col items-center group ${
+                itemSupport360.clickable ? 'cursor-pointer' : 'cursor-default select-none'
               }`}
             >
               <NavyGoldBadge>{renderBadgeIcon(itemSupport360.icon)}</NavyGoldBadge>
-              <h3 className="mt-2.5 text-sm sm:text-base font-black text-[#15244E] group-hover:text-[#8C671E]">
+              <h3 className="mt-2.5 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
                 {itemSupport360.title}
               </h3>
-              <span className="mt-0.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#15244E] text-[#e2c27a] border border-[#C9A24A] text-xs font-bold shadow-xs group-hover:bg-[#1e3166] transition-colors">
+              <span className="mt-0.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#15244E] text-[#e2c27a] border border-[#C9A24A] text-xs font-semibold shadow-xs group-hover:bg-[#1e3166] transition-colors">
                 {itemSupport360.subtitle || 'פתיחת פנייה למרכז 360 ←'}
               </span>
             </div>

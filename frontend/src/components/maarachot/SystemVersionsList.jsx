@@ -12,6 +12,15 @@ export const SystemVersionsList = ({ searchTerm = '', onClearSearch }) => {
 
   const [selectedDomain, setSelectedDomain] = useState('all');
   const [selectedSubjects, setSelectedSubjects] = useState([]);
+  const [targetVersionId, setTargetVersionId] = useState(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlId = params.get('id');
+    if (urlId) {
+      setTargetVersionId(urlId);
+    }
+  }, []);
 
   const fetchVersions = useCallback(async () => {
     setLoading(true);
@@ -63,10 +72,21 @@ export const SystemVersionsList = ({ searchTerm = '', onClearSearch }) => {
     return true;
   });
 
+  useEffect(() => {
+    if (!loading && versions.length > 0 && targetVersionId) {
+      const el = document.getElementById(`version-row-${targetVersionId}`);
+      if (el) {
+        setTimeout(() => {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 220);
+      }
+    }
+  }, [loading, versions, targetVersionId]);
+
   if (loading) {
     return (
       <div className="py-16 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
-        <Loader2 className="w-6 h-6 animate-spin text-[#00A8E8]" />
+        <Loader2 className="w-6 h-6 animate-spin text-[#c9a24a]" />
         <span>טוען גרסאות מערכת מהשרת...</span>
       </div>
     );
@@ -113,6 +133,7 @@ export const SystemVersionsList = ({ searchTerm = '', onClearSearch }) => {
           return (
             <SlimDocumentRow
               key={version.uuid}
+              id={`version-row-${version.uuid}`}
               item={version}
               previewItem={previewItem}
               title={version.title}
@@ -123,6 +144,8 @@ export const SystemVersionsList = ({ searchTerm = '', onClearSearch }) => {
               date={version.version_date}
               domainFallback="מערכות ותשתיות"
               mode="document"
+              isHighlighted={targetVersionId === version.uuid}
+              shareUrl={`${window.location.origin}${window.location.pathname}?view=maarachot&tab=versions&id=${version.uuid}`}
             />
           );
         })}

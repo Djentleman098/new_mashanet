@@ -221,7 +221,7 @@ export const AdminPage = () => {
           },
           { key: 'letter_date', label: 'תאריך איגרת', type: 'date', required: true },
           { key: 'file_path', label: 'קובץ PDF / תמונה', type: 'file' },
-          { key: 'content', label: 'תוכן האיגרת (טקסט)', type: 'textarea', hideInTable: true },
+          { key: 'description', label: 'תוכן האיגרת (טקסט)', type: 'textarea', hideInTable: true },
         ],
       },
       {
@@ -731,7 +731,6 @@ export const AdminPage = () => {
   const isAdmin = useMemo(() => {
     return Boolean(
       currentUser?.is_admin ||
-      currentUser?.roles?.includes('admin') ||
       currentUser?.roles?.includes('מנהלן')
     );
   }, [currentUser]);

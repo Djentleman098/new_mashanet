@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -58,9 +59,8 @@ def init_database(admin_username=None, seed_data=False):
                 if 'display_mode' not in cols:
                     conn.execute('alter table "commander_message" add column display_mode varchar default \'text\'')
 
-    # Initialize all standard system and branch roles
+    # Initialize all standard branch roles (removed admin and read_only)
     ALL_ROLES = [
-        'admin',
         'מנהלן',
         'ענף תוה"ד',
         'ענף תוב"ם',
@@ -68,33 +68,35 @@ def init_database(admin_username=None, seed_data=False):
         'ענף ביקורת אכ"א',
         'בה"ד 11',
         'רמ"ד הו"ב',
-        'read_only',
     ]
     with get_db_connection() as conn:
+        # Deactivate / soft-delete obsolete roles 'admin' and 'read_only'
+        conn.execute(
+            "update role set deleted_at=current_timestamp where role in ('admin', 'read_only') and deleted_at is null"
+        )
         for r in ALL_ROLES:
             conn.execute(
                 'insert into role (role) select ? where not exists (select 1 from role where role=? and deleted_at is null)',
                 [r, r]
             )
 
-    # Initialize admin users (including local Windows user and admin)
+    # Initialize admin users (assigned strictly to מנהלן)
     admin_candidates = set(filter(None, [admin_username, DEV_USERNAME, os.getenv('USERNAME'), 'johna', 'admin']))
     with get_db_connection() as conn:
-        for candidate in admin_candidates:
-            print(f"Ensuring admin user permissions: {candidate}")
-            for role_name in ('admin', 'מנהלן'):
-                role_row = conn.execute(
-                    'select uuid from role where role=? and deleted_at is null', [role_name]
-                ).fetchone()
-                if role_row:
-                    conn.execute(
-                        """insert into auth (username, role_uuid)
-                           select ?, ? where not exists (
-                               select 1 from auth a
-                               where lower(a.username)=lower(?) and a.role_uuid=? and a.deleted_at is null
-                           )""",
-                        [candidate, role_row[0], candidate, role_row[0]]
-                    )
+        admin_role_row = conn.execute(
+            "select uuid from role where role='מנהלן' and deleted_at is null"
+        ).fetchone()
+        if admin_role_row:
+            for candidate in admin_candidates:
+                print(f"Ensuring admin user permissions: {candidate}")
+                conn.execute(
+                    """insert into auth (username, role_uuid)
+                       select ?, ? where not exists (
+                           select 1 from auth a
+                           where lower(a.username)=lower(?) and a.role_uuid=? and a.deleted_at is null
+                       )""",
+                    [candidate, admin_role_row[0], candidate, admin_role_row[0]]
+                )
     print("Admin users initialized successfully")
 
     # Seed branch sample users for seamless local and production permissions

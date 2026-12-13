@@ -69,6 +69,7 @@ function tokenMatchesWord(token, targetWord) {
 
   // 1. התאמת תת-מחרוזת ישירה או התחלת מילה
   if (targetWord.includes(token)) return true;
+  if (token.includes(targetWord) && targetWord.length >= 3) return true;
 
   // 2. תחיליות עבריות במילת היעד (למשל יעד: "בדוח", טוקן: "דוח")
   if (targetWord.length > token.length) {

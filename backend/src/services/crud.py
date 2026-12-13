@@ -1,3 +1,5 @@
+import re
+from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 from src.db.database import get_db_connection
 from src.services.auth import verify_permission, current_username
@@ -5,53 +7,95 @@ from src.config import TABLES
 
 router = APIRouter(prefix='/api/crud', tags=['Table CRUD'])
 
+IDENTIFIER_RE = re.compile(r'^[a-zA-Z_][a-zA-Z0-9_]*$')
+
 DOCUMENT_VIRTUAL_TABLES = {
     'documents_torah': 'torah',
     'documents_hadracha': 'hadracha',
+    'documents_hatmaa': 'hadracha',
     'documents_segal': 'segal',
     'documents_tachkirim': 'tachkirim',
 }
 
 
+def validate_identifier(name: str) -> str:
+    """Validate that identifier matches safe alphanumeric SQL name pattern."""
+    if not name or not isinstance(name, str) or not IDENTIFIER_RE.match(name):
+        raise HTTPException(400, f'Invalid identifier: {name}')
+    return name
+
+
+def validate_uuid_str(val: str) -> str:
+    """Validate and normalize UUID string to prevent injection via ID parameters."""
+    if not val:
+        raise HTTPException(400, 'UUID is required')
+    try:
+        return str(UUID(str(val).strip()))
+    except (ValueError, TypeError):
+        raise HTTPException(400, f'Invalid UUID format: {val}')
+
+
 def resolve_real_table(table_name: str) -> str:
-    return 'documents' if table_name in DOCUMENT_VIRTUAL_TABLES else table_name
+    real_table = 'documents' if table_name in DOCUMENT_VIRTUAL_TABLES else table_name
+    validate_identifier(real_table)
+    if real_table not in TABLES:
+        raise HTTPException(404, f'Unknown table: {table_name}')
+    return real_table
 
 
 def quote(s):
-    return '"' + s.replace('"', '""') + '"'
+    validate_identifier(s)
+    return f'"{s}"'
 
 
 def get_table_columns(conn, table_name: str, write: bool = False):
-    """Get valid columns for a table."""
+    """Get valid columns for a table from database schema."""
     real_table = resolve_real_table(table_name)
-    if real_table not in TABLES:
-        raise HTTPException(404, 'Unknown table')
-    describe_result = conn.execute('describe ' + quote(real_table)).fetchall()
-    cols = {r[0] for r in describe_result}
+    describe_result = conn.execute(f'describe "{real_table}"').fetchall()
+    cols = {r[0] for r in describe_result if IDENTIFIER_RE.match(r[0])}
     if write:
         cols -= {'uuid', 'created_at', 'updated_at', 'deleted_at'}
     return cols
 
 
 def insert_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids):
-    """Insert many-to-many junction table records."""
+    """Insert many-to-many junction table records securely."""
     if rel_table not in TABLES:
         return
+    validate_identifier(rel_table)
+    validate_identifier(parent_col)
+    validate_identifier(child_col)
+    valid_parent_uuid = validate_uuid_str(parent_id)
+
+    # Validate that columns belong to junction table schema
+    cols = get_table_columns(conn, rel_table)
+    if parent_col not in cols or child_col not in cols:
+        raise HTTPException(400, f'Invalid column for junction table {rel_table}')
+
     if isinstance(child_ids, (list, tuple, set)):
         for cid in child_ids:
             if cid:
+                valid_child_uuid = validate_uuid_str(str(cid))
                 conn.execute(
-                    f'insert into {quote(rel_table)} (uuid, {quote(parent_col)}, {quote(child_col)}) values (gen_random_uuid(), ?, ?)',
-                    [parent_id, str(cid)]
+                    f'insert into "{rel_table}" (uuid, "{parent_col}", "{child_col}") values (gen_random_uuid(), ?, ?)',
+                    [valid_parent_uuid, valid_child_uuid]
                 )
 
 
 def sync_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids):
-    """Synchronize many-to-many junction table records."""
+    """Synchronize many-to-many junction table records securely."""
     if rel_table not in TABLES:
         return
-    conn.execute(f'delete from {quote(rel_table)} where {quote(parent_col)} = ?', [parent_id])
-    insert_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids)
+    validate_identifier(rel_table)
+    validate_identifier(parent_col)
+    valid_parent_uuid = validate_uuid_str(parent_id)
+
+    cols = get_table_columns(conn, rel_table)
+    if parent_col not in cols:
+        raise HTTPException(400, f'Invalid column for junction table {rel_table}')
+
+    conn.execute(f'delete from "{rel_table}" where "{parent_col}" = ?', [valid_parent_uuid])
+    insert_junction(conn, rel_table, parent_col, valid_parent_uuid, child_col, child_ids)
 
 
 def extract_relations(table_name: str, payload: dict):
@@ -290,23 +334,31 @@ def enrich_records(conn, table_name: str, records: list):
     return records
 
 
-def db_fetch(table_name: str, filters: dict = None):
+def db_fetch(table_name: str, filters: dict = None, conn=None):
     filters = filters or {}
     real_table = resolve_real_table(table_name)
     section_filter = DOCUMENT_VIRTUAL_TABLES.get(table_name)
-    with get_db_connection() as conn:
-        cols = get_table_columns(conn, real_table, write=False)
-        clean_filters = {k: v for k, v in filters.items() if k in cols}
-        q = 'select * from ' + quote(real_table) + ' where deleted_at is null'
-        for k in clean_filters:
-            q += ' and ' + quote(k) + ' = ?'
-        result = conn.execute(q, list(clean_filters.values()))
+
+    def _do_fetch(active_conn):
+        cols = get_table_columns(active_conn, real_table, write=False)
+        clean_filters = {k: v for k, v in filters.items() if k in cols and IDENTIFIER_RE.match(k)}
+        q = f'select * from "{real_table}" where deleted_at is null'
+        params = []
+        for k, v in clean_filters.items():
+            q += f' and "{k}" = ?'
+            params.append(v)
+        result = active_conn.execute(q, params)
         columns = [c[0] for c in result.description]
         records = [dict(zip(columns, r)) for r in result.fetchall()]
-        enriched = enrich_records(conn, real_table, records)
+        enriched = enrich_records(active_conn, real_table, records)
         if section_filter:
             enriched = [r for r in enriched if (r.get('section_key') or 'torah') == section_filter]
         return enriched
+
+    if conn is not None:
+        return _do_fetch(conn)
+    with get_db_connection() as c:
+        return _do_fetch(c)
 
 
 def db_create(table_name: str, payload: dict, username: str = None):
@@ -322,32 +374,43 @@ def db_create(table_name: str, payload: dict, username: str = None):
         if not clean_payload:
             raise HTTPException(400, 'Empty payload')
 
-        q = 'insert into ' + quote(real_table) + ' (' + ', '.join(map(quote, clean_payload)) + ') values (' + ', '.join('?' for _ in clean_payload) + ') returning uuid'
-        new_uuid = conn.execute(q, list(clean_payload.values())).fetchone()[0]
+        # Strictly validate all column names are alphanumeric identifiers and exist in write_cols
+        col_names = []
+        values = []
+        for k, v in clean_payload.items():
+            validate_identifier(k)
+            if k not in write_cols:
+                raise HTTPException(400, f'Invalid column: {k}')
+            col_names.append(f'"{k}"')
+            values.append(v)
+
+        q = f'insert into "{real_table}" ({", ".join(col_names)}) values ({", ".join("?" for _ in col_names)}) returning uuid'
+        new_uuid = conn.execute(q, values).fetchone()[0]
+        str_uuid = str(new_uuid)
         for rel_table, (parent_col, child_col, child_ids) in relations.items():
-            insert_junction(conn, rel_table, parent_col, new_uuid, child_col, child_ids)
+            insert_junction(conn, rel_table, parent_col, str_uuid, child_col, child_ids)
 
         # Trigger automatic update generation for relevant tables
         try:
-            auto_notify_content_creation(conn, real_table, new_uuid, clean_payload, username)
+            auto_notify_content_creation(conn, real_table, str_uuid, clean_payload, username)
         except Exception:
             pass
 
-        return new_uuid
+        return str_uuid
 
 
 def db_update(table_name: str, record_uuid: str, payload: dict, username: str = None):
     real_table = resolve_real_table(table_name)
+    valid_record_uuid = validate_uuid_str(record_uuid)
     p = dict(payload)
     if table_name in DOCUMENT_VIRTUAL_TABLES:
         p['section_key'] = DOCUMENT_VIRTUAL_TABLES[table_name]
 
     with get_db_connection() as conn:
         write_cols = get_table_columns(conn, real_table, write=True)
-        # Verify record exists
         exists = conn.execute(
-            f'select 1 from {quote(real_table)} where uuid = ? and deleted_at is null',
-            [record_uuid]
+            f'select 1 from "{real_table}" where uuid = ? and deleted_at is null',
+            [valid_record_uuid]
         ).fetchone()
         if not exists:
             raise HTTPException(404, 'Record not found')
@@ -356,34 +419,44 @@ def db_update(table_name: str, record_uuid: str, payload: dict, username: str = 
 
         # 1. Clear junction rows FIRST to prevent DuckDB foreign key update collisions
         for rel_table, (parent_col, child_col, child_ids) in relations.items():
-            conn.execute(f'delete from {quote(rel_table)} where {quote(parent_col)} = ?', [record_uuid])
+            validate_identifier(rel_table)
+            validate_identifier(parent_col)
+            conn.execute(f'delete from "{rel_table}" where "{parent_col}" = ?', [valid_record_uuid])
 
         clean_payload = prepare_write_payload(table_name, write_cols, p, username=username)
         if clean_payload:
-            q = 'update ' + quote(real_table) + ' set ' + ', '.join(quote(k) + ' = ?' for k in clean_payload) + ', updated_at=current_timestamp where uuid=?'
-            conn.execute(q, [*clean_payload.values(), record_uuid])
+            set_clauses = []
+            values = []
+            for k, v in clean_payload.items():
+                validate_identifier(k)
+                if k not in write_cols:
+                    raise HTTPException(400, f'Invalid column: {k}')
+                set_clauses.append(f'"{k}" = ?')
+                values.append(v)
+            values.append(valid_record_uuid)
+            q = f'update "{real_table}" set {", ".join(set_clauses)}, updated_at=current_timestamp where uuid=?'
+            conn.execute(q, values)
 
         # 2. Insert updated junction records
         for rel_table, (parent_col, child_col, child_ids) in relations.items():
-            insert_junction(conn, rel_table, parent_col, record_uuid, child_col, child_ids)
+            insert_junction(conn, rel_table, parent_col, valid_record_uuid, child_col, child_ids)
 
         return True
 
 
 def db_delete(table_name: str, record_uuid: str):
     real_table = resolve_real_table(table_name)
+    valid_record_uuid = validate_uuid_str(record_uuid)
     with get_db_connection() as conn:
-        if real_table not in TABLES:
-            raise HTTPException(404, 'Unknown table')
         exists = conn.execute(
-            f'select 1 from {quote(real_table)} where uuid = ? and deleted_at is null',
-            [record_uuid]
+            f'select 1 from "{real_table}" where uuid = ? and deleted_at is null',
+            [valid_record_uuid]
         ).fetchone()
         if not exists:
             raise HTTPException(404, 'Record not found')
         conn.execute(
-            f'update {quote(real_table)} set deleted_at=current_timestamp, updated_at=current_timestamp where uuid=?',
-            [record_uuid]
+            f'update "{real_table}" set deleted_at=current_timestamp, updated_at=current_timestamp where uuid=?',
+            [valid_record_uuid]
         )
         return True
 
@@ -409,8 +482,11 @@ def sync_relation_records(table_name: str, payload: dict, request: Request):
     target_uuids = payload.get('targetUuids', [])
     if not parent_key or not parent_uuid or not target_key:
         raise HTTPException(400, 'Missing sync parameters')
+    validate_identifier(parent_key)
+    validate_identifier(target_key)
+    valid_parent_uuid = validate_uuid_str(parent_uuid)
     with get_db_connection() as conn:
-        sync_junction(conn, real_table, parent_key, parent_uuid, target_key, target_uuids or [])
+        sync_junction(conn, real_table, parent_key, valid_parent_uuid, target_key, target_uuids or [])
     return {'status': 'synced'}
 
 

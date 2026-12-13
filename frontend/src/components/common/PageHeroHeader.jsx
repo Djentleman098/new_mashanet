@@ -28,29 +28,38 @@ export const PageHeroHeader = ({
         {subtitle && <p className="pk-sub">{subtitle}</p>}
 
         {typeof onSearchChange === 'function' && (
-          <label className="pk-search">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-4-4" />
-            </svg>
-            <input
-              type="search"
-              value={searchTerm || ''}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={searchPlaceholder}
-              aria-label={searchPlaceholder}
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => onSearchChange('')}
-                className="pk-clear cursor-pointer"
-                aria-label="ניקוי החיפוש"
-              >
-                ✕
-              </button>
-            )}
-          </label>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const target = document.getElementById('library') || document.getElementById('domains') || document.getElementById('results-section');
+              target?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="w-full flex justify-center"
+          >
+            <label className="pk-search">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-4-4" />
+              </svg>
+              <input
+                type="search"
+                value={searchTerm || ''}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  className="pk-clear cursor-pointer"
+                  aria-label="ניקוי החיפוש"
+                >
+                  ✕
+                </button>
+              )}
+            </label>
+          </form>
         )}
 
         {searchHint && <p className="pk-hint">{searchHint}</p>}

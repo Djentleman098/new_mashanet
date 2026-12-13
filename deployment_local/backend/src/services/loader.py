@@ -11,6 +11,7 @@ def get_screen_data(screen_id: str, username: str):
     """
     Load all data for a screen with lookups.
     Returns data for all tables in SCREEN_MAP[screen_id] plus derived lookups.
+    Optimized to reuse a single database connection across all tables.
     """
     clean_id = screen_id[7:] if screen_id.startswith('screen_') else screen_id
     if clean_id not in SCREEN_MAP:
@@ -19,16 +20,17 @@ def get_screen_data(screen_id: str, username: str):
     data = {}
     lookups = {}
 
-    for table in SCREEN_MAP[clean_id]:
-        verify_permission(username, 'get', table)
-        data[table] = db_fetch(table)
+    with get_db_connection() as conn:
+        for table in SCREEN_MAP[clean_id]:
+            verify_permission(username, 'get', table)
+            data[table] = db_fetch(table, conn=conn)
 
     # Component-friendly aliases & screen-specific document partitioning
     all_docs = data.get('documents', [])
     if clean_id == 'torah':
         data['items'] = [d for d in all_docs if (d.get('section_key') or 'torah') == 'torah']
     elif clean_id == 'hatmaa':
-        data['items'] = [d for d in all_docs if d.get('section_key') == 'hadracha']
+        data['items'] = [d for d in all_docs if d.get('section_key') in ('hadracha', 'hatmaa')]
     elif clean_id == 'tachkirim':
         tachkirim_docs = [d for d in all_docs if d.get('section_key') == 'tachkirim']
         data['items'] = data.get('reviews', []) + tachkirim_docs

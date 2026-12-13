@@ -61,17 +61,18 @@ export const LibraryScreen = ({
   };
 
   const filteredItems = items.filter((item) => {
-    if (selectedDomain !== 'all') {
+    // When a search term is present, search broadly across the collection
+    if (selectedDomain !== 'all' && !searchTerm.trim()) {
       const hasDomain = item.domain_uuids?.includes(selectedDomain);
       if (!hasDomain) return false;
     }
 
-    if (selectedSubjects.length > 0) {
+    if (selectedSubjects.length > 0 && !searchTerm.trim()) {
       const hasAnySubject = selectedSubjects.some((subjId) => item.subject_uuids?.includes(subjId));
       if (!hasAnySubject) return false;
     }
 
-    if (selectedDocType !== 'all') {
+    if (selectedDocType !== 'all' && !searchTerm.trim()) {
       if (item.document_type_uuid !== selectedDocType && item.document_type_title !== selectedDocType) {
         return false;
       }
@@ -85,6 +86,7 @@ export const LibraryScreen = ({
         item.title,
         item.description,
         item.technical_title,
+        item.file_path,
         item.document_type_title,
         item.category_title,
         item.author,
@@ -210,7 +212,10 @@ export const LibraryScreen = ({
             <LookupFilterBar
               lookups={lookups}
               showDomainSelect={false}
-              showSearch={false}
+              showSearch={true}
+              searchTerm={searchTerm}
+              onSearchChange={setSearchTerm}
+              searchPlaceholder={searchPlaceholder}
               selectedSubjects={selectedSubjects}
               onChangeSubjects={setSelectedSubjects}
               selectedDocType={selectedDocType}

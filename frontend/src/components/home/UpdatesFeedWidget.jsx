@@ -8,7 +8,6 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { api } from '../../api/axiosClient';
-import { InfoModal } from '../modals/InfoModal';
 
 const HOME_TOP_META = {
   label: 'מבזקי החיל',
@@ -111,8 +110,69 @@ export const UpdatesFeedWidget = ({
   const [selectedSectionKey, setSelectedSectionKey] = useState(activeContext || 'torah');
   const [submitting, setSubmitting] = useState(false);
 
-  // Selected update detail modal
-  const [selectedUpdate, setSelectedUpdate] = useState(null);
+  // Direct navigation handler without popup (Item 7)
+  const handleUpdateClick = (item) => {
+    if (!onNavigate) return;
+
+    const title = (item.title || '').toLowerCase();
+    const desc = (item.description || item.desc || '').toLowerCase();
+    const cat = (item.category_title || '').toLowerCase();
+    const sec = item.section_key || '';
+    const rawTarget = item.target_view || '';
+
+    // Asmachta / Incident / Outage check
+    const isAsmachta =
+      rawTarget === 'asmachta' ||
+      sec === 'asmachta' ||
+      title.includes('אסמכתא') ||
+      desc.includes('אסמכתא') ||
+      cat.includes('אסמכתא') ||
+      title.includes('תקלה') ||
+      desc.includes('תקלה') ||
+      title.includes('השבתה') ||
+      desc.includes('השבתה');
+
+    // System version check
+    const isVersion =
+      title.includes('גרס') ||
+      desc.includes('גרס') ||
+      cat.includes('גרס');
+
+    if (isAsmachta) {
+      onNavigate('maarachot', null, { tab: 'incidents' });
+    } else if (rawTarget === 'maarachot' || sec === 'maarachot') {
+      if (isVersion) {
+        onNavigate('maarachot', null, { tab: 'versions' });
+      } else {
+        onNavigate('maarachot', null, { tab: 'incidents' });
+      }
+    } else if (rawTarget === 'koad' || sec === 'commander' || title.includes('מפקד') || title.includes('איגרת')) {
+      onNavigate('koad');
+    } else if (rawTarget === 'hatmaa' || sec === 'hadracha' || title.includes('הדרכ') || title.includes('הטמע')) {
+      onNavigate('hatmaa');
+    } else if (rawTarget === 'torah' || sec === 'torah' || title.includes('תורה') || title.includes('הוראה')) {
+      onNavigate('torah');
+    } else if (rawTarget === 'tachkirim' || sec === 'tachkirim' || title.includes('תחקיר')) {
+      onNavigate('tachkirim');
+    } else if (rawTarget === 'segal' || sec === 'segal' || title.includes('סגל') || title.includes('פקודת סגל')) {
+      onNavigate('segal');
+    } else if (rawTarget === 'moreshet' || sec === 'moreshet' || title.includes('מורשת')) {
+      onNavigate('moreshet');
+    } else if (rawTarget === 'contact' || sec === 'contact' || title.includes('קשר')) {
+      onNavigate('contact');
+    } else if (rawTarget === 'tacharut' || sec === 'tacharut' || title.includes('ליגה')) {
+      onNavigate('tacharut');
+    } else if (rawTarget) {
+      onNavigate(rawTarget);
+    } else {
+      const defaultView = CONTEXT_META[sec]?.targetView || 'home';
+      onNavigate(defaultView);
+    }
+
+    if (typeof onClose === 'function') {
+      onClose();
+    }
+  };
 
   const fetchUpdates = useCallback(async () => {
     try {
@@ -359,7 +419,7 @@ export const UpdatesFeedWidget = ({
                 <button
                   type="button"
                   key={item.uuid || item.id}
-                  onClick={() => setSelectedUpdate(item)}
+                  onClick={() => handleUpdateClick(item)}
                   title={`${meta?.label || domainShort} · ${item.title}`}
                   style={{
                     width: '100%',
@@ -418,27 +478,6 @@ export const UpdatesFeedWidget = ({
           </button>
         </div>
       </aside>
-
-      {/* Detail Modal for Selected Update */}
-      <InfoModal
-        isOpen={!!selectedUpdate}
-        onClose={() => setSelectedUpdate(null)}
-        title={selectedUpdate?.title || ''}
-        text={selectedUpdate?.description || selectedUpdate?.desc || ''}
-        tag={
-          CONTEXT_META[selectedUpdate?.section_key]?.label ||
-          selectedUpdate?.category_title ||
-          selectedUpdate?.tag
-        }
-        targetView={
-          selectedUpdate?.target_view ||
-          CONTEXT_META[selectedUpdate?.section_key]?.targetView
-        }
-        onJumpToView={(v) => {
-          setSelectedUpdate(null);
-          onNavigate?.(v);
-        }}
-      />
 
       {/* Manual Update Creation Modal */}
       {typeof document !== 'undefined' && createModalContent

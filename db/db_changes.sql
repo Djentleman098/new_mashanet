@@ -97,27 +97,39 @@ WHERE NOT EXISTS (
     SELECT 1 FROM "role" WHERE role = new_roles.r AND deleted_at IS NULL
 );
 
--- 5. שיוך משתמשים ראשוני לבדיקת IWA וסביבות פיתוח
+-- 6. עדכון הרשאות: ביטול תפקידי admin ו-read_only, השארת מנהלן ותפקידים ענפיים בלבד
+-- העברת משתמשים שהוגדרו עם תפקיד admin לתפקיד מנהלן
 INSERT INTO "auth" (username, role_uuid)
-SELECT u.username, r.uuid
+SELECT a.username, r_target.uuid
+FROM "auth" a
+JOIN "role" r_old ON a.role_uuid = r_old.uuid AND r_old.role = 'admin'
+JOIN "role" r_target ON r_target.role = 'מנהלן' AND r_target.deleted_at IS NULL
+WHERE a.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM "auth" a2
+      WHERE lower(a2.username) = lower(a.username)
+        AND a2.role_uuid = r_target.uuid
+        AND a2.deleted_at IS NULL
+  );
+
+-- מחיקה רכה של תפקידי admin ו-read_only מטבלת התפקידים
+UPDATE "role"
+SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+WHERE role IN ('admin', 'read_only') AND deleted_at IS NULL;
+
+-- 7. הוספת ערכות הדרכה לדוגמה עבור עמוד הדרכה (Hatmaa)
+INSERT INTO "documents" (uuid, title, description, technical_title, active)
+SELECT gen_random_uuid(), d.title, d.description, d.technical_title, true
 FROM (
     VALUES
-        ('admin', 'admin'),
-        ('admin', 'מנהלן'),
-        ('johna', 'admin'),
-        ('johna', 'מנהלן'),
-        ('s8638260', 'ענף תוה"ד'),
-        ('tohad_user', 'ענף תוה"ד'),
-        ('tovam_user', 'ענף תוב"ם'),
-        ('ka_user', 'ענף כ"א'),
-        ('aka_user', 'ענף ביקורת אכ"א'),
-        ('bahad11_user', 'בה"ד 11'),
-        ('hov_user', 'רמ"ד הו"ב')
-) AS u(username, role_name)
-JOIN "role" r ON r.role = u.role_name AND r.deleted_at IS NULL
+        ('ערכת הדרכה לקליטת משרתים', 'מערך שיעור ומצגת הדרכה לקליטת חיילים ומפקדים ביחידה', 'sec:hadracha|klita_guide'),
+        ('חוברת תרגול מערכות משא״ן', 'מדריך למידה ותרגול מעשי להפעלת מערכות המשא״ן השונות', 'sec:hadracha|systems_practice'),
+        ('מארז הדרכה לרכזי כ״א', 'מערך הדרכה שלם עבור סגלי ורכזי כוח האדם בגדודים', 'sec:hadracha|koach_adam_pack')
+) AS d(title, description, technical_title)
 WHERE NOT EXISTS (
-    SELECT 1 FROM "auth" a
-    WHERE lower(a.username) = lower(u.username) AND a.role_uuid = r.uuid AND a.deleted_at IS NULL
+    SELECT 1 FROM "documents" docs
+    WHERE docs.title = d.title AND docs.deleted_at IS NULL
 );
+
 
 

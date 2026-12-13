@@ -137,19 +137,25 @@ async def upload_file(
 
     target_entity = entity or payload.pop('entity', None)
     target_entity_uuid = entity_uuid or payload.pop('entity_uuid', None)
-    if target_entity in ('documents_torah', 'documents_hadracha', 'documents_segal', 'documents_tachkirim'):
+    if target_entity in ('documents_torah', 'documents_hadracha', 'documents_hatmaa', 'documents_segal', 'documents_tachkirim'):
         target_entity = 'documents'
+
+    if target_entity and target_entity not in TABLES:
+        raise HTTPException(400, 'Invalid entity')
 
     # If associated with an existing entity, update its file_path
     if target_entity and target_entity_uuid and target_entity in TABLES:
+        from src.services.crud import validate_identifier, validate_uuid_str
+        validate_identifier(target_entity)
+        valid_entity_uuid = validate_uuid_str(target_entity_uuid)
         with get_db_connection() as conn:
             cols = {c[0] for c in conn.execute(f'describe "{target_entity}"').fetchall()}
             if 'file_path' in cols:
                 conn.execute(
                     f'update "{target_entity}" set file_path = ?, updated_at = current_timestamp where uuid = ? and deleted_at is null',
-                    [name, target_entity_uuid]
+                    [name, valid_entity_uuid]
                 )
-        return {'status': 'inserted', 'uuid': target_entity_uuid, 'file_path': name}
+        return {'status': 'inserted', 'uuid': valid_entity_uuid, 'file_path': name}
 
     # If entity is specified without entity_uuid (e.g. creating a new record in links,
     # commander_message, or documents via GenericTableManager):
@@ -188,7 +194,7 @@ def update_file(
     payload = parse(metadata)
     target_entity = entity or payload.pop('entity', None)
     target_entity_uuid = entity_uuid or payload.pop('entity_uuid', None)
-    if target_entity in ('documents_torah', 'documents_hadracha', 'documents_segal', 'documents_tachkirim'):
+    if target_entity in ('documents_torah', 'documents_hadracha', 'documents_hatmaa', 'documents_segal', 'documents_tachkirim'):
         target_entity = 'documents'
 
     with LOCK:
@@ -198,12 +204,15 @@ def update_file(
             payload['file_path'] = name
 
         if target_entity and target_entity_uuid and target_entity in TABLES and target_entity != 'documents':
+            from src.services.crud import validate_identifier, validate_uuid_str
+            validate_identifier(target_entity)
+            valid_entity_uuid = validate_uuid_str(target_entity_uuid)
             with get_db_connection() as conn:
                 cols = {c[0] for c in conn.execute(f'describe "{target_entity}"').fetchall()}
                 if 'file_path' in cols:
                     conn.execute(
                         f'update "{target_entity}" set file_path = ?, updated_at = current_timestamp where uuid = ? and deleted_at is null',
-                        [name, target_entity_uuid]
+                        [name, valid_entity_uuid]
                     )
 
         try:

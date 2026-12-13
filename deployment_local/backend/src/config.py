@@ -89,7 +89,6 @@ TABLES = (
 # Maps organizational roles to the tables and entities they are authorized to manage / edit
 ROLE_PERMISSIONS = {
     'מנהלן': ['*'],
-    'admin': ['*'],
     'ענף תוה"ד': [
         'updates',
         'commander_message',
@@ -103,6 +102,7 @@ ROLE_PERMISSIONS = {
         'links',
         'updates',
         'documents_hadracha',
+        'documents_hatmaa',
         'references',
         'system_versions',
         'league_scores',
@@ -135,10 +135,11 @@ ROLE_PERMISSIONS = {
 VIRTUAL_TO_PHYSICAL_TABLE = {
     'documents_torah': 'documents',
     'documents_hadracha': 'documents',
+    'documents_hatmaa': 'documents',
     'documents_segal': 'documents',
     'documents_tachkirim': 'documents',
 }
 
-# Administrative tables strictly reserved for admin / מנהלן
+# Administrative tables strictly reserved for מנהלן
 ADMIN_ONLY_TABLES = {'auth', 'role', 'usage_logs', 'visits'}
 

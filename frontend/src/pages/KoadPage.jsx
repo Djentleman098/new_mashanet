@@ -7,7 +7,6 @@ export const KoadPage = () => {
   const [letters, setLetters] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeLetterUuid, setActiveLetterUuid] = useState(null);
-  const [displayMode, setDisplayMode] = useState('text'); // 'text' | 'pdf'
   const [copiedLetterUuid, setCopiedLetterUuid] = useState(null);
 
   useEffect(() => {
@@ -40,17 +39,7 @@ export const KoadPage = () => {
   }, []);
 
   const selectedLetter = letters.find((l) => l.uuid === activeLetterUuid) || letters[0] || null;
-
-  useEffect(() => {
-    if (selectedLetter) {
-      const mode =
-        selectedLetter.display_mode === 'pdf' ||
-        (selectedLetter.file_path && selectedLetter.file_path.toLowerCase().endsWith('.pdf') && selectedLetter.display_mode !== 'text')
-          ? 'pdf'
-          : 'text';
-      setDisplayMode(mode);
-    }
-  }, [activeLetterUuid, letters]);
+  const isPdfMode = selectedLetter?.display_mode === 'pdf';
 
   const handleCopyLetterLink = (uuid, e) => {
     e?.stopPropagation?.();
@@ -165,7 +154,7 @@ export const KoadPage = () => {
           {/* Left side: The Authentic Letter Sheet (.hlt-sheet) */}
           {selectedLetter && (
             <div className="lg:col-span-8">
-              <article className="hlt-sheet" id="hlt-sheet">
+              <article className={`hlt-sheet ${isPdfMode ? '!max-w-none w-full !p-4 sm:!p-6' : ''}`} id="hlt-sheet">
                 <div className="text-center mb-6">
                   <img
                     src={selectedLetter.file_path || '/img/hr-corps-seal-v4.jpg'}
@@ -191,61 +180,37 @@ export const KoadPage = () => {
                   )}
                 </header>
 
-                {/* View Mode Switcher Button: Free Text vs PDF */}
-                <div className="flex items-center justify-center gap-2 mb-4">
-                  <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg border border-slate-200">
-                    <button
-                      type="button"
-                      onClick={() => setDisplayMode('text')}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                        displayMode === 'text'
-                          ? 'bg-[#0f1c3c] text-[#e2c27a] shadow-xs'
-                          : 'text-slate-600 hover:text-[#0f1c3c]'
-                      }`}
-                    >
-                      <AlignLeft className="w-3.5 h-3.5" />
-                      <span>טקסט חופשי</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setDisplayMode('pdf')}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                        displayMode === 'pdf'
-                          ? 'bg-[#0f1c3c] text-[#e2c27a] shadow-xs'
-                          : 'text-slate-600 hover:text-[#0f1c3c]'
-                      }`}
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>מסמך PDF</span>
-                    </button>
-                  </div>
-                </div>
-
-                {displayMode === 'pdf' ? (
-                  <div className="w-full my-4 rounded-xl overflow-hidden border border-slate-300 bg-slate-900 aspect-[16/11] relative shadow-inner flex flex-col items-center justify-center">
+                {isPdfMode ? (
+                  <div className="w-full h-[82vh] min-h-[750px] my-3 rounded-xl overflow-hidden border border-slate-300 bg-slate-900 shadow-inner flex flex-col">
                     {selectedLetter.file_path ? (
                       <object
                         data={api.file.getPreviewUrl(selectedLetter.file_path)}
                         type="application/pdf"
-                        className="w-full h-full rounded-lg"
+                        className="w-full h-full min-h-[750px] rounded-lg"
                       >
-                        <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 gap-3 bg-slate-50 text-[#0f1c3c]">
-                          <FileText className="w-12 h-12 text-[#c9a24a]" />
-                          <p className="text-sm font-semibold">תצוגה מקדימה של קובץ ה-PDF זמינה לפתיחה ישירה.</p>
-                          <a
-                            href={api.file.getDownloadUrl(selectedLetter.file_path)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-4 py-2 bg-[#0f1c3c] text-[#e2c27a] rounded-lg text-xs font-semibold hover:bg-[#1b2557] transition-colors"
-                          >
-                            פתיחת קובץ ה-PDF בחלון חדש
-                          </a>
-                        </div>
+                        <iframe
+                          src={api.file.getPreviewUrl(selectedLetter.file_path)}
+                          className="w-full h-full min-h-[750px] border-0"
+                          title={selectedLetter.title}
+                        >
+                          <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 gap-3 bg-slate-50 text-[#0f1c3c]">
+                            <FileText className="w-12 h-12 text-[#c9a24a]" />
+                            <p className="text-sm font-semibold">תצוגה מקדימה של קובץ ה-PDF זמינה לפתיחה ישירה.</p>
+                            <a
+                              href={api.file.getDownloadUrl(selectedLetter.file_path)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-4 py-2 bg-[#0f1c3c] text-[#e2c27a] rounded-lg text-xs font-semibold hover:bg-[#1b2557] transition-colors"
+                            >
+                              פתיחת קובץ ה-PDF בחלון חדש
+                            </a>
+                          </div>
+                        </iframe>
                       </object>
                     ) : (
-                      <div className="p-8 text-center text-slate-300 text-xs">
-                        טרם הועלה קובץ PDF עבור איגרת זו.
+                      <div className="p-12 text-center text-slate-300 text-xs flex flex-col items-center justify-center h-full">
+                        <FileText className="w-10 h-10 text-slate-500 mb-2" />
+                        <span>טרם הועלה קובץ PDF עבור איגרת זו.</span>
                       </div>
                     )}
                   </div>

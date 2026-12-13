@@ -15,22 +15,42 @@ from threading import RLock
 from contextlib import contextmanager
 
 LOCK = RLock()
+_shared_conn = None
+
+
+def close_shared_connection():
+    """Explicitly close the shared connection if open."""
+    global _shared_conn
+    with LOCK:
+        if _shared_conn is not None:
+            try:
+                _shared_conn.close()
+            except Exception:
+                pass
+            _shared_conn = None
 
 
 @contextmanager
 def get_db_connection():
-    """Get a database connection with automatic directory creation.
+    """Get a database connection with automatic directory creation and connection reuse.
 
-    DuckDB creates the database file automatically on connect.
-    No manual file creation or PRAGMA statements needed.
+    DuckDB connection is kept open under RLock to eliminate the overhead
+    of re-opening the database file on every query while keeping thread safety.
     """
+    global _shared_conn
     with LOCK:
         Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
-        conn = duckdb.connect(str(DB_PATH))
+        if _shared_conn is None:
+            _shared_conn = duckdb.connect(str(DB_PATH))
         try:
-            yield conn
-        finally:
-            conn.close()
+            yield _shared_conn
+        except Exception:
+            try:
+                _shared_conn.close()
+            except Exception:
+                pass
+            _shared_conn = None
+            raise
 
 
 def get_table_names():

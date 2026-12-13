@@ -1,3 +1,4 @@
+import time
 import getpass
 import os
 from fastapi import APIRouter, HTTPException, Request
@@ -11,6 +12,12 @@ from src.config import (
 from src.db.database import get_db_connection
 
 router = APIRouter(prefix='/api/auth', tags=['Auth'])
+
+_ROLES_CACHE = {}
+
+
+def clear_roles_cache():
+    _ROLES_CACHE.clear()
 
 
 def current_username(request: Request):
@@ -37,20 +44,28 @@ def current_username(request: Request):
 
 
 def roles_for(username: str):
-    """Get roles for a username from the database."""
-    bare_username = username.split('\\')[-1].split('@')[0]
+    """Get roles for a username from the database with short-lived memory caching."""
+    bare_username = username.split('\\')[-1].split('@')[0].strip().lower()
+    now = time.time()
+    if bare_username in _ROLES_CACHE:
+        cached_time, cached_roles = _ROLES_CACHE[bare_username]
+        if now - cached_time < 5.0:
+            return cached_roles
+
     with get_db_connection() as conn:
-        return [r[0] for r in conn.execute(
+        roles = [r[0] for r in conn.execute(
             'select distinct r.role from auth a join role r on a.role_uuid=r.uuid '
             'where (lower(a.username)=lower(?) or lower(a.username)=lower(?)) '
             'and a.deleted_at is null and r.deleted_at is null',
             [username, bare_username]
         ).fetchall()]
+    _ROLES_CACHE[bare_username] = (now, roles)
+    return roles
 
 
 def compute_allowed_entities(roles: list) -> list:
     """Compute the list of allowed entity keys for a given set of roles."""
-    if 'admin' in roles or 'מנהלן' in roles:
+    if 'מנהלן' in roles:
         return ['*']
 
     allowed = set()
@@ -65,13 +80,13 @@ def verify_permission(username: str, action: str, resource: str):
     """
     Verify user has permission for action on resource.
     - Public read (get, get_file) is permitted for general resources for everyone.
-    - Sensitive admin resources ('auth', 'role', 'usage_logs', 'visits') require admin / מנהלן.
+    - Sensitive admin resources ('auth', 'role', 'usage_logs', 'visits') require מנהלן.
     - Write/manage actions ('post', 'put', 'patch', 'delete', 'manage') require matching role in ROLE_PERMISSIONS.
     """
     roles = roles_for(username)
-    is_admin = 'admin' in roles or 'מנהלן' in roles
+    is_admin = 'מנהלן' in roles
 
-    # Sensitive administrative resources strictly require admin / מנהלן
+    # Sensitive administrative resources strictly require מנהלן
     if resource in ADMIN_ONLY_TABLES:
         if is_admin:
             return True
@@ -91,6 +106,8 @@ def verify_permission(username: str, action: str, resource: str):
         allowed = ROLE_PERMISSIONS.get(role, [])
         if '*' in allowed or resource in allowed or resolved_res in allowed:
             return True
+
+    raise HTTPException(403, f"משתמש '{username}' אינו מורשה לבצע פעולה '{action}' על '{resource}'")
 
     raise HTTPException(403, f"משתמש '{username}' אינו מורשה לבצע פעולה '{action}' על '{resource}'")
 
@@ -133,7 +150,7 @@ def get_current_windows_user(request: Request):
     """
     username = current_username(request)
     user_roles = roles_for(username)
-    is_admin = 'admin' in user_roles or 'מנהלן' in user_roles
+    is_admin = 'מנהלן' in user_roles
     allowed_entities = compute_allowed_entities(user_roles)
 
     details = get_user_details_from_ad(username) if AD_SERVER else {'username': username}
@@ -164,14 +181,14 @@ def get_user_full_info(request: Request):
     """
     username = current_username(request)
     user_roles = roles_for(username)
-    is_admin = 'admin' in user_roles or 'מנהלן' in user_roles
+    is_admin = 'מנהלן' in user_roles
     allowed_entities = compute_allowed_entities(user_roles)
     ad_details = get_user_details_from_ad(username) if AD_SERVER else {'username': username}
     return {
         'username': username,
         'roles': user_roles,
         'is_admin': is_admin,
-        'is_read_only': 'read_only' in user_roles,
+        'is_read_only': False,
         'allowed_entities': allowed_entities,
         'ad_details': ad_details,
     }
@@ -274,8 +291,7 @@ def get_auth_diagnostic(request: Request):
 
         # Get roles from database
         user_roles = roles_for(normalized_username or username)
-        is_admin = 'admin' in user_roles
-        is_read_only = 'read_only' in user_roles
+        is_admin = 'מנהלן' in user_roles
 
         # Get authorized screens
         authorized_screens = []
@@ -290,8 +306,6 @@ def get_auth_diagnostic(request: Request):
         effective_permissions = []
         if is_admin:
             effective_permissions.append('full_admin')
-        elif is_read_only:
-            effective_permissions.append('read_only')
         else:
             effective_permissions.append('custom')
 

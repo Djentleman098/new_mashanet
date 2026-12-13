@@ -1,15 +1,14 @@
 -- Development seed data for Mashanet
 -- Run this after init_db.py to populate sample data
 
--- Insert sample roles if they don't exist
+-- Insert standard system role if not exists
 INSERT OR IGNORE INTO role (uuid, role) VALUES
-    (gen_random_uuid(), 'admin'),
-    (gen_random_uuid(), 'read_only');
+    (gen_random_uuid(), 'מנהלן');
 
--- Insert admin user if not exists (uses admin role)
+-- Insert admin user if not exists (uses מנהלן role)
 INSERT OR IGNORE INTO auth (uuid, username, role_uuid)
 SELECT gen_random_uuid(), 'admin', r.uuid
-FROM role r WHERE r.role = 'admin';
+FROM role r WHERE r.role = 'מנהלן';
 
 -- Insert sample links
 INSERT OR IGNORE INTO links (uuid, title, link, description, active, "order") VALUES
@@ -73,3 +72,9 @@ FROM units u LIMIT 1;
 -- Insert sample league scores
 INSERT OR IGNORE INTO league_scores (uuid, pkd, ugd, htv, unit, score_date, score) VALUES
     (gen_random_uuid(), 'PKD1', 'UGD1', 'HTV1', 'Unit 1', current_timestamp, 95.5);
+
+-- Insert sample training and doctrine documents (hadracha & torah)
+INSERT OR IGNORE INTO documents (uuid, title, description, technical_title, active) VALUES
+    (gen_random_uuid(), 'ערכת הדרכה לקליטת משרתים', 'מערך שיעור ומצגת הדרכה לקליטת חיילים ומפקדים ביחידה', 'sec:hadracha|klita_guide', true),
+    (gen_random_uuid(), 'חוברת תרגול מערכות משא״ן', 'מדריך למידה ותרגול מעשי להפעלת מערכות המשא״ן השונות', 'sec:hadracha|systems_practice', true),
+    (gen_random_uuid(), 'מארז הדרכה לרכזי כ״א', 'מערך הדרכה שלם עבור סגלי ורכזי כוח האדם בגדודים', 'sec:hadracha|koach_adam_pack', true);

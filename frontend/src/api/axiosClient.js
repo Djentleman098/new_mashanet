@@ -104,6 +104,14 @@ const createApiClient = () => {
 
 const apiClient = createApiClient();
 
+// In-memory cache for screen loading to optimize UI responsiveness (Item 5)
+const screenCache = new Map();
+const SCREEN_CACHE_TTL = 30000; // 30 seconds cache for instant screen transitions
+
+export const invalidateScreenCache = () => {
+  screenCache.clear();
+};
+
 /**
  * API service layer for the Mashanet frontend.
  * Provides typed methods for all backend endpoints.
@@ -111,6 +119,9 @@ const apiClient = createApiClient();
 export const api = {
   // Raw axios instance for custom requests
   raw: apiClient,
+
+  // Cache management
+  invalidateCache: invalidateScreenCache,
 
   // ================= 1. AUTH (auth service) =================
   auth: {
@@ -151,36 +162,47 @@ export const api = {
     },
 
     /**
-     * Check if current user has admin role
+     * Check if current user has admin role (מנהלן)
      * @returns {Promise<boolean>}
      */
     async isAdmin() {
       const roles = await this.getUserRoles();
-      return roles.includes('admin');
+      return roles.includes('מנהלן');
     },
 
     /**
-     * Check if current user has read-only role
+     * Check if current user has read-only role (deprecated)
      * @returns {Promise<boolean>}
      */
     async isReadOnly() {
-      const roles = await this.getUserRoles();
-      return roles.includes('read_only');
+      return false;
     },
   },
 
   // ================= 2. LOADER (screen loader service) =================
   loader: {
     /**
-     * Load all data for a screen
+     * Load all data for a screen with intelligent caching for fast screen navigation
      * @param {string} screenId - Screen identifier (e.g., 'home', 'torah', 'asmachta')
      * @param {Object} params - Additional query parameters
+     * @param {boolean} bypassCache - Force fresh fetch
      * @returns {Promise<{screen: string, user: string, data: Object, lookups: Object}>}
      */
-    async loadScreen(screenId, params = {}) {
+    async loadScreen(screenId, params = {}, bypassCache = false) {
       // Remove 'screen_' prefix if present (backend expects just 'home', not 'screen_home')
       const cleanScreenId = screenId.startsWith('screen_') ? screenId.slice(7) : screenId;
+      const cacheKey = `${cleanScreenId}:${JSON.stringify(params)}`;
+      const now = Date.now();
+
+      if (!bypassCache && screenCache.has(cacheKey)) {
+        const entry = screenCache.get(cacheKey);
+        if (now - entry.timestamp < SCREEN_CACHE_TTL) {
+          return entry.data;
+        }
+      }
+
       const res = await apiClient.get(`/loader/${encodeURIComponent(cleanScreenId)}`, { params });
+      screenCache.set(cacheKey, { timestamp: now, data: res.data });
       return res.data;
     },
 
@@ -264,6 +286,7 @@ export const api = {
      * @returns {Promise<{status: string, uuid: string}>} Insert result
      */
     async create(entity, payload) {
+      invalidateScreenCache();
       const res = await apiClient.post(`/crud/${encodeURIComponent(entity)}`, payload);
       return res.data;
     },
@@ -276,6 +299,7 @@ export const api = {
      * @returns {Promise<{status: string}>} Update result
      */
     async update(entity, uuid, payload) {
+      invalidateScreenCache();
       const res = await apiClient.patch(`/crud/${encodeURIComponent(entity)}/${encodeURIComponent(uuid)}`, payload);
       return res.data;
     },
@@ -287,6 +311,7 @@ export const api = {
      * @returns {Promise<{status: string}>} Delete result
      */
     async delete(entity, uuid) {
+      invalidateScreenCache();
       await apiClient.delete(`/crud/${encodeURIComponent(entity)}/${encodeURIComponent(uuid)}`);
       return true;
     },
@@ -301,6 +326,7 @@ export const api = {
      * @returns {Promise<boolean>} Success status
      */
     async syncRelations(relationTable, parentKey, parentUuid, targetKey, targetUuids) {
+      invalidateScreenCache();
       await apiClient.post(`/crud/${encodeURIComponent(relationTable)}/sync`, {
         parentKey,
         parentUuid,

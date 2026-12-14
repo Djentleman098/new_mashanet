@@ -155,19 +155,14 @@ export const KoadPage = () => {
           {selectedLetter && (
             <div className="lg:col-span-8">
               <article className={`hlt-sheet ${isPdfMode ? '!max-w-none w-full !p-4 sm:!p-6' : ''}`} id="hlt-sheet">
-                <div className="text-center mb-6">
-                  <img
-                    src={selectedLetter.file_path || '/img/hr-corps-seal-v4.jpg'}
-                    alt="חותם חיל המשא״ן"
-                    className="hlt-seal w-28 h-28 mx-auto rounded-full shadow-md mb-4 object-cover"
-                  />
-                  {(selectedLetter.letter_date || selectedLetter.created_at) && (
-                    <p className="text-xs text-slate-400 mt-1">
+                {(selectedLetter.letter_date || selectedLetter.created_at) && (
+                  <div className="text-center mb-4">
+                    <p className="text-xs text-slate-400">
                       תאריך פרסום:{' '}
                       <bdi dir="ltr">{new Date(selectedLetter.letter_date || selectedLetter.created_at).toLocaleDateString('he-IL')}</bdi>
                     </p>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 <header className="hlt-lhead text-center mb-6 pb-4 border-b border-[#c9a24a]/30">
                   <h3 className="hlt-title text-2xl sm:text-3xl font-bold text-[#0f1c3c] font-serif leading-[1.2]">

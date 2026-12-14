@@ -9,13 +9,13 @@ export const Footer = ({ onNavigate }) => {
             <button
               onClick={() => onNavigate('home')}
               className="hft2-brand cursor-pointer text-start"
-              aria-label="משא״נט, לעמוד הבית"
+              aria-label="משאנ״ט 2.0, לעמוד הבית"
             >
               <span className="hft2-logo">
                 <img decoding="async" src="/img/hr-corps-logo.png" alt="לוגו חיל המשא״ן" />
               </span>
               <span className="hft2-name">
-                <b>משא״נט</b>
+                <b>משאנ״ט 2.0</b>
                 <small>מרכז הידע והפלטפורמה המרכזית של חיל המשא״ן</small>
               </span>
             </button>
@@ -43,7 +43,7 @@ export const Footer = ({ onNavigate }) => {
 
           <div className="hft2-bot">
             <span>חיל משאבי האנוש · אכ״א</span>
-            <span>משא״נט · <bdi dir="ltr">2027</bdi></span>
+            <span>משאנ״ט 2.0 · <bdi dir="ltr">2027</bdi></span>
           </div>
         </div>
       </div>

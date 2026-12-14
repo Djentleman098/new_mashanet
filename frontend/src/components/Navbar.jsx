@@ -95,7 +95,7 @@ export const Navbar = ({
           }
         }}
         className="hrc-nav-brand cursor-pointer flex items-center gap-3 text-white shrink-0"
-        title="משא״נט - חיל משאבי האנוש"
+        title="משאנ״ט 2.0 - חיל משאבי האנוש"
       >
         <img
           decoding="async"
@@ -103,8 +103,8 @@ export const Navbar = ({
           alt="לוגו חיל משאבי האנוש"
           className="w-10 h-10 rounded-full border-2 border-[#c9a24a] bg-white p-0.5 object-contain"
         />
-        <span className="text-white font-serif font-bold text-xl hidden sm:inline">
-          משא״נט
+        <span className="text-white font-serif font-bold text-xl hidden sm:inline" dir="rtl">
+          משאנ״ט 2.0
         </span>
       </button>
 

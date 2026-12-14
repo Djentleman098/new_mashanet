@@ -142,7 +142,7 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
 
   return (
     <>
-      <section className="relative w-full min-h-[calc(100vh-68px)] flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#0F1C3C] via-[#152349] to-[#0F1C3C] border-b border-[#c9a24a]/25 pt-8 pb-6 md:pt-10 md:pb-8 select-none">
+      <section className="relative w-full min-h-[calc(100vh-68px)] flex flex-col justify-between overflow-x-hidden bg-gradient-to-b from-[#0F1C3C] via-[#152349] to-[#0F1C3C] border-b border-[#c9a24a]/25 pt-8 pb-6 md:pt-10 md:pb-8 select-none">
         {/* Background Seal Watermark Wrapper */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="hrc-wm" aria-hidden="true">
@@ -249,7 +249,7 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
         </div>
 
         {/* Central Stage Container */}
-        <div className="max-w-[1560px] w-full mx-auto px-4 xl:px-44 2xl:px-52 relative z-10 flex-1 flex flex-col justify-between gap-6">
+        <div className="max-w-[1560px] w-full mx-auto px-4 xl:px-44 2xl:px-52 relative z-40 flex-1 flex flex-col justify-between gap-6">
           {/* Main Stage */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center flex-1 w-full">
             {/* Right Column: Titles, Headline, Search Bar */}
@@ -279,7 +279,7 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
               </p>
 
               {/* Search Input Bar (Fuzzy Search & Cross-table) */}
-              <div ref={wrapperRef} className="w-full max-w-xl relative z-30">
+              <div ref={wrapperRef} className="w-full max-w-xl relative z-50">
                 <div className="relative flex items-center bg-white/95 rounded-xl shadow-lg border border-[#c9a24a]/50 p-1.5 focus-within:border-[#c9a24a] focus-within:ring-1 focus-within:ring-[#c9a24a]/30 transition-colors duration-150">
                   <Search className="w-4 h-4 text-slate-400 ms-3 shrink-0" aria-hidden="true" />
                   <input
@@ -420,7 +420,7 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
         </div>
 
         {/* הפלטפורמות החיליות - שורה אחת רחבה בתחתית מסך הפתיחה */}
-        <div className="max-w-[1560px] w-full mx-auto px-4 xl:px-44 2xl:px-52 relative z-20" dir="rtl">
+        <div className="max-w-[1560px] w-full mx-auto px-4 xl:px-44 2xl:px-52 relative z-10" dir="rtl">
           <div className="w-full bg-[#0F1C3C]/90 border border-[#c9a24a]/30 rounded-xl p-3 sm:p-4 shadow-lg">
             <div className="flex items-center justify-between mb-2.5 px-1">
               <span className="text-xs font-semibold text-[#e2c27a]">

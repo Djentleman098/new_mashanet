@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "node-style-text": "^2.1.2",
+    "vite": "^8.4.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

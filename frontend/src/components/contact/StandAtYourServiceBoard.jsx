@@ -20,21 +20,38 @@ const NavyGoldBadge = ({ children }) => (
   </div>
 );
 
-// רשימת ברירת מחדל של 7 פריטי הקשר בדיוק כפי שהיו מוצגים
+// מדליון עגול של תמרה תואם למדליוני הזהב
+const TamaraBadge = () => (
+  <div
+    className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-white"
+    style={{
+      border: '2px solid #D5B363',
+      boxShadow: '0 0 0 1px rgba(15, 28, 60, 0.2), 0 4px 10px -2px rgba(12, 21, 48, 0.4)',
+    }}
+  >
+    <img
+      src="/img/tamara.jpeg"
+      alt="תמרה"
+      className="w-full h-full object-cover rounded-full"
+    />
+  </div>
+);
+
+// רשימת ברירת מחדל של פריטי הקשר לפי שקף kesher
 const DEFAULT_CONTACT_ITEMS = [
   {
     key: 'whatsapp',
     title: 'תמיכה ושירות בדיגיטל',
     subtitle: '054-434-7547',
     icon: 'whatsapp',
-    clickable: false,
+    clickable: true,
     link_url: 'https://wa.me/972544347547',
   },
   {
-    key: 'monitor',
+    key: 'tamara_support',
     title: 'תמיכה בתקלות מערכת',
-    subtitle: 'באתר הפניות דרך ענן התומכ״ל',
-    icon: 'monitor',
+    subtitle: 'במערכת תמרה S בענן התומכ"ל',
+    icon: 'tamara',
     clickable: false,
     link_url: '',
   },
@@ -43,7 +60,7 @@ const DEFAULT_CONTACT_ITEMS = [
     title: '@MAHSAN_IDF',
     subtitle: '',
     icon: 'instagram',
-    clickable: false,
+    clickable: true,
     link_url: 'https://instagram.com/MAHSAN_IDF',
   },
   {
@@ -51,7 +68,7 @@ const DEFAULT_CONTACT_ITEMS = [
     title: '@mashan_idf',
     subtitle: '',
     icon: 'tiktok',
-    clickable: false,
+    clickable: true,
     link_url: 'https://tiktok.com/@mashan_idf',
   },
   {
@@ -59,23 +76,14 @@ const DEFAULT_CONTACT_ITEMS = [
     title: 'חיל משאבי האנוש | מדברים משאנית',
     subtitle: '',
     icon: 'facebook',
-    clickable: false,
+    clickable: true,
     link_url: 'https://facebook.com',
   },
   {
-    key: 'email',
-    title: 'במייל הצבאי',
-    subtitle: '״בהדרכה עד אליך״',
-    icon: 'email',
-    clickable: true,
-    link_url: 'mailto:hadraha@idf.il',
-    email: 'hadraha@idf.il',
-  },
-  {
-    key: 'support360',
-    title: 'מרכז משא״ן 360',
-    subtitle: 'פתיחת פנייה למרכז 360 ←',
-    icon: 'support360',
+    key: 'tamara_guidance',
+    title: 'הדרכה עד אלייך',
+    subtitle: 'במערכת תמרה S בענן התומכ"ל',
+    icon: 'tamara',
     clickable: false,
     link_url: '',
   },
@@ -94,7 +102,9 @@ export const StandAtYourServiceBoard = () => {
           const merged = DEFAULT_CONTACT_ITEMS.map((def) => {
             const match = fetched.find(
               (f) =>
-                (f.category === def.key || f.title?.includes(def.title) || f.title === def.title) &&
+                (f.category === def.key || f.title?.includes(def.title) || f.title === def.title ||
+                 (def.key === 'tamara_support' && (f.title?.includes('תקלות') || f.title?.includes('תמרה') || f.category === 'monitor')) ||
+                 (def.key === 'tamara_guidance' && (f.title?.includes('הדרכה') || f.category === 'email'))) &&
                 f.active !== false
             );
             if (match) {
@@ -122,7 +132,7 @@ export const StandAtYourServiceBoard = () => {
   }, []);
 
   const handleClick = (item) => {
-    if (!item.clickable) return;
+    if (!item || !item.clickable) return;
     if (item.link_url) {
       if (item.link_url.startsWith('mailto:')) {
         window.location.href = item.link_url;
@@ -137,12 +147,11 @@ export const StandAtYourServiceBoard = () => {
   const getItem = (key) => items.find((i) => i.key === key) || DEFAULT_CONTACT_ITEMS.find((i) => i.key === key);
 
   const itemWhatsapp = getItem('whatsapp');
-  const itemMonitor = getItem('monitor');
+  const itemTamaraSupport = getItem('tamara_support') || getItem('tamara') || getItem('monitor');
   const itemInstagram = getItem('instagram');
   const itemTiktok = getItem('tiktok');
   const itemFacebook = getItem('facebook');
-  const itemEmail = getItem('email');
-  const itemSupport360 = getItem('support360');
+  const itemTamaraGuidance = getItem('tamara_guidance') || getItem('email');
 
   const renderBadgeIcon = (iconType) => {
     switch (iconType) {
@@ -232,7 +241,7 @@ export const StandAtYourServiceBoard = () => {
           className="text-3xl sm:text-4xl font-bold text-[#15244E]"
           style={{ fontFamily: "'Playpen Sans Hebrew', 'Frank Ruhl Libre', serif" }}
         >
-          עומדים לרשותכם
+          עומדים לרשותכם.
         </h1>
         <svg
           viewBox="0 0 320 18"
@@ -254,46 +263,46 @@ export const StandAtYourServiceBoard = () => {
       </div>
 
       {/* Content Stack */}
-      <div className="max-w-3xl mx-auto relative z-10 space-y-5 sm:space-y-6">
-        {/* Row 1: תמיכה ושירות בדיגיטל + תמיכה בתקלות מערכת */}
+      <div className="max-w-3xl mx-auto relative z-10 space-y-6 sm:space-y-7">
+        {/* Row 1: תמיכה ושירות בדיגיטל (ימין) + תמיכה בתקלות מערכת (שמאל) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-0 items-start relative">
           <div
             className="hidden sm:block absolute top-2 bottom-2 left-1/2 -translate-x-1/2 w-[1.5px] bg-[#C9A24A]/55"
             aria-hidden="true"
           />
 
-          {/* Item 1: תמיכה ושירות בדיגיטל */}
+          {/* Item 1 (Right in RTL): תמיכה ושירות בדיגיטל */}
           <div
             onClick={() => handleClick(itemWhatsapp)}
             className={`flex flex-col items-center text-center px-4 group ${
-              itemWhatsapp.clickable ? 'cursor-pointer' : 'cursor-default select-none'
+              itemWhatsapp?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
             }`}
           >
-            <NavyGoldBadge>{renderBadgeIcon(itemWhatsapp.icon)}</NavyGoldBadge>
+            <NavyGoldBadge>{renderBadgeIcon(itemWhatsapp?.icon || 'whatsapp')}</NavyGoldBadge>
             <h2 className="mt-3 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
-              {itemWhatsapp.title}
+              {itemWhatsapp?.title || 'תמיכה ושירות בדיגיטל'}
             </h2>
-            {itemWhatsapp.subtitle && (
-              <span className="mt-0.5 text-sm sm:text-base font-semibold font-mono tabular-nums text-[#1C2A57]" dir="ltr">
+            {itemWhatsapp?.subtitle && (
+              <span className="mt-0.5 text-xs sm:text-sm font-semibold font-mono tabular-nums text-[#1C2A57]" dir="ltr">
                 {itemWhatsapp.subtitle}
               </span>
             )}
           </div>
 
-          {/* Item 2: תמיכה בתקלות מערכת */}
+          {/* Item 2 (Left in RTL): תמיכה בתקלות מערכת */}
           <div
-            onClick={() => handleClick(itemMonitor)}
+            onClick={() => handleClick(itemTamaraSupport)}
             className={`flex flex-col items-center text-center px-4 group ${
-              itemMonitor.clickable ? 'cursor-pointer' : 'cursor-default select-none'
+              itemTamaraSupport?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
             }`}
           >
-            <NavyGoldBadge>{renderBadgeIcon(itemMonitor.icon)}</NavyGoldBadge>
+            <TamaraBadge />
             <h2 className="mt-3 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
-              {itemMonitor.title}
+              {itemTamaraSupport?.title || 'תמיכה בתקלות מערכת'}
             </h2>
-            {itemMonitor.subtitle && (
+            {itemTamaraSupport?.subtitle && (
               <span className="mt-0.5 text-xs sm:text-sm font-medium text-[#2A3866]">
-                {itemMonitor.subtitle}
+                {itemTamaraSupport.subtitle}
               </span>
             )}
           </div>
@@ -314,12 +323,12 @@ export const StandAtYourServiceBoard = () => {
           <div
             onClick={() => handleClick(itemInstagram)}
             className={`flex flex-col items-center text-center px-3 group ${
-              itemInstagram.clickable ? 'cursor-pointer' : 'cursor-default select-none'
+              itemInstagram?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
             }`}
           >
-            <NavyGoldBadge>{renderBadgeIcon(itemInstagram.icon)}</NavyGoldBadge>
+            <NavyGoldBadge>{renderBadgeIcon(itemInstagram?.icon || 'instagram')}</NavyGoldBadge>
             <span className="mt-3 text-sm font-semibold text-[#15244E]" dir="ltr">
-              {itemInstagram.title}
+              {itemInstagram?.title || '@MAHSAN_IDF'}
             </span>
           </div>
 
@@ -327,12 +336,12 @@ export const StandAtYourServiceBoard = () => {
           <div
             onClick={() => handleClick(itemTiktok)}
             className={`flex flex-col items-center text-center px-3 group ${
-              itemTiktok.clickable ? 'cursor-pointer' : 'cursor-default select-none'
+              itemTiktok?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
             }`}
           >
-            <NavyGoldBadge>{renderBadgeIcon(itemTiktok.icon)}</NavyGoldBadge>
+            <NavyGoldBadge>{renderBadgeIcon(itemTiktok?.icon || 'tiktok')}</NavyGoldBadge>
             <span className="mt-3 text-sm font-semibold text-[#15244E]" dir="ltr">
-              {itemTiktok.title}
+              {itemTiktok?.title || '@mashan_idf'}
             </span>
           </div>
 
@@ -340,77 +349,71 @@ export const StandAtYourServiceBoard = () => {
           <div
             onClick={() => handleClick(itemFacebook)}
             className={`flex flex-col items-center text-center px-3 group ${
-              itemFacebook.clickable ? 'cursor-pointer' : 'cursor-default select-none'
+              itemFacebook?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
             }`}
           >
-            <NavyGoldBadge>{renderBadgeIcon(itemFacebook.icon)}</NavyGoldBadge>
+            <NavyGoldBadge>{renderBadgeIcon(itemFacebook?.icon || 'facebook')}</NavyGoldBadge>
             <span className="mt-3 text-xs sm:text-sm font-semibold text-[#15244E] leading-snug">
-              {itemFacebook.title}
+              {itemFacebook?.title || 'חיל משאבי האנוש | מדברים משאנית'}
             </span>
           </div>
         </div>
 
-        {/* Row 3: תומי עוזר המשא"ן הדיגיטלי */}
-        <div className="flex items-center justify-center pt-1">
-          <div className="w-[290px] sm:w-[370px] overflow-hidden bg-white" dir="ltr">
-            <img
-              src="/assets/aistudio/__________3__649a6bad.png"
-              alt="תומי - עוזר המשא״ן הדיגיטלי"
-              className="w-[128%] max-w-none h-auto block select-none pointer-events-none"
-              style={{ marginLeft: '-26%' }}
-            />
-          </div>
-        </div>
-
-        {/* Row 4: במייל הצבאי + פנייה למרכז משא״ן 360 */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-0 items-start relative pt-1">
+        {/* Row 3: תומי עוזר המשא"ן הדיגיטלי (ימין) + QR קוד של תומי (שמאל) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-0 items-center relative pt-1">
           <div
             className="hidden sm:block absolute top-2 bottom-2 left-1/2 -translate-x-1/2 w-[1.5px] bg-[#C9A24A]/55"
             aria-hidden="true"
           />
 
-          {/* במייל הצבאי - לחיץ ופותח חלונית מייל */}
-          <div className="flex flex-col items-center text-center px-4">
-            <div
-              onClick={() => handleClick(itemEmail)}
-              className={`flex flex-col items-center group ${
-                itemEmail.clickable ? 'cursor-pointer' : 'cursor-default select-none'
-              }`}
-            >
-              <NavyGoldBadge>{renderBadgeIcon(itemEmail.icon)}</NavyGoldBadge>
-              <h3 className="mt-2.5 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
-                {itemEmail.title}
-              </h3>
-              {itemEmail.subtitle && (
-                <span className="mt-0.5 text-xs sm:text-sm font-medium text-[#1C2A57]">
-                  {itemEmail.subtitle}
-                </span>
-              )}
+          {/* תומי - עוזר המשא"ן הדיגיטלי */}
+          <div className="flex flex-col items-center justify-center text-center px-4">
+            <div className="w-[230px] sm:w-[280px] overflow-hidden bg-white" dir="ltr">
+              <img
+                src="/assets/aistudio/__________3__649a6bad.png"
+                alt="תומי - עוזר המשא״ן הדיגיטלי"
+                className="w-[128%] max-w-none h-auto block select-none pointer-events-none"
+                style={{ marginLeft: '-26%' }}
+              />
             </div>
           </div>
 
-          {/* מרכז משא"ן 360 */}
-          <div className="flex flex-col items-center text-center px-4">
-            <div
-              onClick={() => handleClick(itemSupport360)}
-              className={`flex flex-col items-center group ${
-                itemSupport360.clickable ? 'cursor-pointer' : 'cursor-default select-none'
-              }`}
-            >
-              <NavyGoldBadge>{renderBadgeIcon(itemSupport360.icon)}</NavyGoldBadge>
-              <h3 className="mt-2.5 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
-                {itemSupport360.title}
-              </h3>
-              <span className="mt-0.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#15244E] text-[#e2c27a] border border-[#C9A24A] text-xs font-semibold shadow-xs group-hover:bg-[#1e3166] transition-colors">
-                {itemSupport360.subtitle || 'פתיחת פנייה למרכז 360 ←'}
-              </span>
+          {/* QR קוד של תומי */}
+          <div className="flex flex-col items-center justify-center text-center px-4">
+            <div className="w-28 h-28 sm:w-36 sm:h-36 md:w-40 md:h-40 flex items-center justify-center">
+              <img
+                src="/img/tomi_qr.png"
+                alt="QR קוד תומי"
+                className="w-full h-full object-contain select-none"
+              />
             </div>
+          </div>
+        </div>
+
+        {/* Row 4: הדרכה עד אלייך (מרכז) */}
+        <div className="flex justify-center items-center pt-1">
+          <div
+            onClick={() => handleClick(itemTamaraGuidance)}
+            className={`flex flex-col items-center text-center px-4 group ${
+              itemTamaraGuidance?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
+            }`}
+          >
+            <TamaraBadge />
+            <h3 className="mt-2.5 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
+              {itemTamaraGuidance?.title || 'הדרכה עד אלייך'}
+            </h3>
+            {itemTamaraGuidance?.subtitle && (
+              <span className="mt-0.5 text-xs sm:text-sm font-medium text-[#2A3866]">
+                {itemTamaraGuidance.subtitle}
+              </span>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Bottom Center Strip */}
-      <div className="mt-8 pt-3 flex items-center justify-center text-center text-xs sm:text-sm font-bold text-[#15244E] relative z-10">
+      {/* Bottom Footer Strip */}
+      <div className="mt-8 pt-3 flex items-center justify-between text-xs sm:text-sm font-bold text-[#15244E] relative z-10 px-2 sm:px-4">
+        <span>סיווג: שמור</span>
         <span>חיל משאבי האנוש - מצוינים באנשים</span>
       </div>
     </section>

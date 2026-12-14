@@ -81,7 +81,7 @@ def init_database(admin_username=None, seed_data=False):
             )
 
     # Initialize admin users (assigned strictly to מנהלן)
-    admin_candidates = set(filter(None, [admin_username, DEV_USERNAME, os.getenv('USERNAME'), 'johna', 'admin']))
+    admin_candidates = set(filter(None, [admin_username, DEV_USERNAME, os.getenv('USERNAME'), 'johna', 'admin', 'יהונתן']))
     with get_db_connection() as conn:
         admin_role_row = conn.execute(
             "select uuid from role where role='מנהלן' and deleted_at is null"

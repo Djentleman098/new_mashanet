@@ -287,7 +287,7 @@ This core administration component renders a complete CRUD table for any entity 
 1. **Defensive Object Protection**: Prevents Minified React Error #31 by converting objects in cells to readable strings (`matched?.label || rawVal.title || rawVal.name`).
 2. **File & Image Uploading**: Automatically triggers `api.file.upload()` before record creation and associates the returned file path.
 3. **Batch Image Uploading (העלאה במסה)**: When `entity === 'gallery_images'`, a dedicated batch form allows selecting multiple images simultaneously, applying a common subject and description, and streaming progress bar uploads.
-4. **Display Mode Switcher for Dvar HaMefaked**: In `commander_message`, the `display_mode` attribute controls whether the record is rendered as free text or an embedded PDF document.
+4. **Display Mode Switcher for Dvar HaMefaked**: In `commander_message`, the `display_mode` attribute controls whether the record is rendered as free text or an embedded PDF document. The corps seal graphic (`.hlt-seal`) was removed from the header of `KoadPage.jsx` to prevent display glitches and ensure a clean typographic presentation of the official commander letter.
 
 ### 3.4 HeroBanner Gallery Tickers & User Tracking
 Location: `frontend/src/components/HeroBanner.jsx` & `frontend/src/App.jsx`
@@ -302,6 +302,42 @@ Location: `frontend/src/components/HeroBanner.jsx` & `frontend/src/App.jsx`
 3. **Usage and Session Monitoring**:
    - `App.jsx` dispatches a `session_start` event on initial browser launch (guarded by `sessionStorage`).
    - On every client-side view transition, `App.jsx` dispatches a `page_view` event to `/api/auth/activity`.
+4. **Cross-Table Search Dropdown & Stacking Order**:
+   - The central search input wrapper (`relative z-50`) and autocomplete dropdown (`z-[100]`) are nested within the central stage container configured with `relative z-40`.
+   - The bottom platforms strip (`הפלטפורמות החיליות`) is styled with `relative z-10`, ensuring the search autocomplete dropdown always renders gracefully on top of the platforms component without being clipped or obscured.
+   - The hero `<section>` applies `overflow-x-hidden`, preventing horizontal overflow from tickers while permitting full vertical dropdown expansion.
+
+### 3.5 Contact Board Architecture ("Stand at Your Service" / עומדים לרשותכם)
+Location: `frontend/src/components/contact/StandAtYourServiceBoard.jsx` & `frontend/src/pages/ContactPage.jsx`
+
+The official contact board presents an authentic, structured military contact directory designed strictly according to the official command presentation layout (`kesher.jpeg`), featuring a royal navy and gold military medal aesthetic (`NavyGoldBadge` and `TamaraBadge`).
+
+#### Structural Rows and Layout:
+1. **Row 1 — Primary Digital Support & Systems Faults (תמיכה דיגיטלית ותקלות מערכת)**:
+   - 2-column layout separated by a central gold divider line:
+     - **Right (RTL)**: Digital Support & WhatsApp Helpline (`תמיכה ושירות בדיגיטל`, `054-434-7547` with direct `https://wa.me/` integration).
+     - **Left (RTL)**: Systems Issue Support (`תמיכה בתקלות מערכת`, `במערכת תמרה S בענן התומכ"ל` with the circular gold-rimmed Tamara medallion).
+2. **Row 2 — Social Channels (ערוצי הדיגיטל החיליים)**:
+   - 3-column responsive layout separated by gold vertical divider lines (`w-[1.5px] bg-[#C9A24A]/55`):
+     - Instagram: `@MAHSAN_IDF`
+     - TikTok: `@mashan_idf`
+     - Facebook: `חיל משאבי האנוש | מדברים משאנית`
+3. **Row 3 — Tomi Digital Assistant & QR Access (תומי וקוד גישה מהירה)**:
+   - 2-column layout separated by a central gold divider:
+     - **Right (RTL)**: Tomi avatar artwork (`תומי - עוזר המשא״ן הדיגיטלי`).
+     - **Left (RTL)**: Official framed QR code (`/img/tomi_qr.png`) for instant mobile scan & interaction.
+4. **Row 4 — Guidance & Instruction Channel (הדרכה עד אלייך)**:
+   - Centered service block:
+     - Circular gold-rimmed Tamara medallion (`TamaraBadge`).
+     - Title: `הדרכה עד אלייך`.
+     - Subtitle: `במערכת תמרה S בענן התומכ"ל`.
+5. **Footer Strip**:
+   - Right: Official corps motto: `חיל משאבי האנוש - מצוינים באנשים`.
+   - Left: Security clearance label: `סיווג: שמור`.
+
+#### Database Preservation & Fallback Strategy:
+- The component guarantees zero dependency on DB schema alterations. The static array `DEFAULT_CONTACT_ITEMS` provides instant defaults with offline availability.
+- Dynamic overrides via `api.crud.list('contact')` seamlessly match on `tamara_support`, `tamara_guidance`, `whatsapp`, or legacy keys while keeping the database 100% unaltered.
 
 ---
 

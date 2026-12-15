@@ -1,187 +1,182 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { createPortal } from 'react-dom';
-import {
-  Bell,
-  Plus,
-  X,
-  Loader2,
-  RefreshCw,
-} from 'lucide-react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { api } from '../../api/axiosClient';
 
-const HOME_TOP_META = {
-  label: 'מבזקי החיל',
-  targetView: 'home',
+const BRANCH_ABBR = {
+  'ענף כ״א': 'כ״א',
+  'ענף כ"א': 'כ״א',
+  'ענף תוב״ם': 'תוב״ם',
+  'ענף תוב"ם': 'תוב״ם',
+  'ענף ביקורת אכ״א': 'ביקורת',
+  'ענף ביקורת אכ"א': 'ביקורת',
+  'ענף תוה״ד': 'תוה״ד',
+  'ענף תוה"ד': 'תוה״ד',
+  'חטיבת הנפגעים': 'נפגעים',
+  'לשכת קמש״ר': 'קמש״ר',
+  'לשכת קמש"ר': 'קמש״ר',
+  'רמ״ד הו״ב': 'הו״ב',
+  'רמ"ד הו"ב': 'הו״ב',
+  'בה״ד 11': 'בה״ד',
+  'בה"ד 11': 'בה״ד',
 };
 
-const CONTEXT_META = {
-  commander: {
-    label: 'דבר המפקד',
-    shortLabel: 'מפקד',
-    targetView: 'koad',
-    stripe: '#e2c27a',
-    badgeBg: 'rgba(226, 194, 122, 0.22)',
-    badgeText: '#fde68a',
-  },
-  moreshet: {
-    label: 'מורשת החיל',
-    shortLabel: 'מורשת',
-    targetView: 'moreshet',
-    stripe: '#f59e0b',
-    badgeBg: 'rgba(245, 158, 11, 0.22)',
-    badgeText: '#fcd34d',
-  },
+function getBranchAbbr(name) {
+  if (!name) return 'משא״ן';
+  if (BRANCH_ABBR[name]) return BRANCH_ABBR[name];
+  return name.replace(/^(ענף|חטיבת|מדור|לשכת)\s+/, '').split(/\s+/)[0] || 'משא״ן';
+}
+
+const CONTEXT_DOMAINS = {
   torah: {
-    label: 'התורה החילית',
-    shortLabel: 'תורה',
-    targetView: 'torah',
-    stripe: '#38bdf8',
-    badgeBg: 'rgba(56, 189, 248, 0.22)',
-    badgeText: '#bae6fd',
+    label: 'מאגר הידע · תורה',
+    branch: 'ענף תוה״ד',
+    samples: [
+      {
+        id: 'c-torah-1',
+        branch: 'ענף תוה״ד',
+        text: 'עלתה לתורה החילית פקודת קמש״ר מעודכנת בנושא שיבוץ מש״קיות ת״ש. הנוסח החדש נמצא בתיקיית ת״ש.',
+        time: '11:40',
+        targetView: 'torah',
+      },
+      {
+        id: 'c-torah-2',
+        branch: 'ענף כ״א',
+        text: 'טבלאות התקן המעודכנות לשנת העבודה הופצו ליחידות. הן זמינות בתורה החילית, בתיקיית כוח אדם.',
+        time: '09:02',
+        targetView: 'torah',
+      },
+      {
+        id: 'c-torah-3',
+        branch: 'ענף ביקורת אכ״א',
+        text: 'דוח הביקורת על ניהול ימי המילואים ביחידות פורסם. הממצאים וההמלצות נמצאים בתורה החילית, בתיקיית מילואים.',
+        tag: 'event',
+        time: 'אתמול',
+        targetView: 'torah',
+      },
+    ],
   },
   hadracha: {
     label: 'הדרכה והטמעה',
-    shortLabel: 'הדרכה',
-    targetView: 'hatmaa',
-    stripe: '#34d399',
-    badgeBg: 'rgba(52, 211, 153, 0.22)',
-    badgeText: '#a7f3d0',
+    branch: 'ענף תוה״ד',
+    samples: [
+      {
+        id: 'c-had-1',
+        branch: 'ענף תוה״ד',
+        text: 'מערך השיעור "שיחת זכויות" עודכן לפי הפקודה החדשה. מי שהוריד אותו מתבקש להוריד שוב את הגרסה המעודכנת ממארזי ההדרכה.',
+        time: '09:40',
+        targetView: 'hatmaa',
+      },
+      {
+        id: 'c-had-2',
+        branch: 'ענף תוה״ד',
+        text: 'נוספה לומדה חדשה למש״קי ת״ש במארזי ההדרכה. מומלץ לשלב אותה בהכשרה הקרובה ביחידה.',
+        time: '13:15',
+        targetView: 'hatmaa',
+      },
+      {
+        id: 'c-had-3',
+        branch: 'בה״ד 11',
+        text: 'מארז הדרכה מעודכן לקציני משא״ן חדשים ביחידות הלוחמות זמין להורדה בתיקיית ערכות הדרכה.',
+        tag: 'event',
+        time: 'אתמול',
+        targetView: 'hatmaa',
+      },
+    ],
   },
   maarachot: {
     label: 'מערכות ותקלות',
-    shortLabel: 'מערכות',
-    targetView: 'maarachot',
-    stripe: '#22d3ee',
-    badgeBg: 'rgba(34, 211, 238, 0.22)',
-    badgeText: '#a5f3fc',
+    branch: 'ענף תוב״ם',
+    samples: [
+      {
+        id: 'c-maar-1',
+        branch: 'ענף תוב״ם',
+        text: 'התקלה בהפקת דוח 1 תוקנה. אם הדוח עדיין לא מופק אצלכם, התנתקו מהמערכת והתחברו מחדש.',
+        tag: 'urgent',
+        time: '10:25',
+        targetView: 'maarachot',
+      },
+      {
+        id: 'c-maar-2',
+        branch: 'ענף תוב״ם',
+        text: 'עלה עדכון גרסה למערכת כוח האדם. השינויים העיקריים מפורטים במדריך שבתורה החילית.',
+        time: '08:50',
+        targetView: 'maarachot',
+      },
+      {
+        id: 'c-maar-3',
+        branch: 'ענף תוב״ם',
+        text: 'השבתה יזומה של מערכת תמרה לצורך שדרוג שרתים ביום חמישי הקרוב בין השעות 22:00-01:00.',
+        tag: 'urgent',
+        time: 'אתמול',
+        targetView: 'maarachot',
+      },
+    ],
   },
   tachkirim: {
     label: 'תחקירים ולמידה',
-    shortLabel: 'תחקירים',
-    targetView: 'tachkirim',
-    stripe: '#a78bfa',
-    badgeBg: 'rgba(167, 139, 250, 0.24)',
-    badgeText: '#ddd6fe',
+    branch: 'ענף ביקורת אכ״א',
+    samples: [
+      {
+        id: 'c-tach-1',
+        branch: 'ענף ביקורת אכ״א',
+        text: 'סיכום ממצאי הביקורת בנושא תנאי שירות הופץ למפקדים. ההמלצות ליישום נמצאות במאגר התחקירים.',
+        time: '12:00',
+        targetView: 'tachkirim',
+      },
+      {
+        id: 'c-tach-2',
+        branch: 'ענף ביקורת אכ״א',
+        text: 'תוכנית הביקורות לרבעון הקרוב פורסמה. היחידות שייבדקו יקבלו הודעה מוקדמת דרך קצין המשא״ן.',
+        tag: 'event',
+        time: 'אתמול',
+        targetView: 'tachkirim',
+      },
+    ],
   },
   tacharut: {
     label: 'ליגת המשא״ן',
-    shortLabel: 'ליגה',
-    targetView: 'tacharut',
-    stripe: '#fb923c',
-    badgeBg: 'rgba(251, 146, 60, 0.24)',
-    badgeText: '#fed7aa',
+    branch: 'ענף ביקורת אכ״א',
+    samples: [
+      {
+        id: 'c-tach-1',
+        branch: 'ענף ביקורת אכ״א',
+        text: 'לוח הציונים והדירוג של ליגת המשא״ן לרבעון עודכן. ניתן לצפות בדירוג היחידות והאוגדות.',
+        time: '14:20',
+        targetView: 'tacharut',
+      },
+    ],
   },
-  contact: {
-    label: 'צור קשר ומשא״ן 360',
-    shortLabel: 'קשר',
-    targetView: 'contact',
-    stripe: '#2dd4bf',
-    badgeBg: 'rgba(45, 212, 191, 0.22)',
-    badgeText: '#99f6e4',
+  commander: {
+    label: 'דבר המפקד',
+    branch: 'לשכת קמש״ר',
+    samples: [
+      {
+        id: 'c-kom-1',
+        branch: 'לשכת קמש״ר',
+        text: 'איגרת מיוחדת מאת קצין משאבי האנוש הראשי פורסמה לעיון כלל סגלי המשא״ן.',
+        time: '10:00',
+        targetView: 'koad',
+      },
+    ],
   },
 };
 
-function formatSpecificDateHe(dateValue) {
-  const date = dateValue ? new Date(dateValue) : new Date();
-  if (Number.isNaN(date.getTime())) return String(dateValue || '');
-  return date.toLocaleDateString('he-IL', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-}
-
 export const UpdatesFeedWidget = ({
   activeContext = null,
-  canAdd = false,
   onNavigate,
   onClose,
 }) => {
-  const [updates, setUpdates] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [serverUpdates, setServerUpdates] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState('contextual'); // 'contextual' | 'all'
+  const feedRef = useRef(null);
 
-  // Modal for adding a manual update
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newDesc, setNewDesc] = useState('');
-  const [selectedCategoryUuid, setSelectedCategoryUuid] = useState('');
-  const [selectedSectionKey, setSelectedSectionKey] = useState(activeContext || 'torah');
-  const [submitting, setSubmitting] = useState(false);
-
-  // Direct navigation handler without popup (Item 7)
-  const handleUpdateClick = (item) => {
-    if (!onNavigate) return;
-
-    const title = (item.title || '').toLowerCase();
-    const desc = (item.description || item.desc || '').toLowerCase();
-    const cat = (item.category_title || '').toLowerCase();
-    const sec = item.section_key || '';
-    const rawTarget = item.target_view || '';
-
-    // Asmachta / Incident / Outage check
-    const isAsmachta =
-      rawTarget === 'asmachta' ||
-      sec === 'asmachta' ||
-      title.includes('אסמכתא') ||
-      desc.includes('אסמכתא') ||
-      cat.includes('אסמכתא') ||
-      title.includes('תקלה') ||
-      desc.includes('תקלה') ||
-      title.includes('השבתה') ||
-      desc.includes('השבתה');
-
-    // System version check
-    const isVersion =
-      title.includes('גרס') ||
-      desc.includes('גרס') ||
-      cat.includes('גרס');
-
-    if (isAsmachta) {
-      onNavigate('maarachot', null, { tab: 'incidents' });
-    } else if (rawTarget === 'maarachot' || sec === 'maarachot') {
-      if (isVersion) {
-        onNavigate('maarachot', null, { tab: 'versions' });
-      } else {
-        onNavigate('maarachot', null, { tab: 'incidents' });
-      }
-    } else if (rawTarget === 'koad' || sec === 'commander' || title.includes('מפקד') || title.includes('איגרת')) {
-      onNavigate('koad');
-    } else if (rawTarget === 'hatmaa' || sec === 'hadracha' || title.includes('הדרכ') || title.includes('הטמע')) {
-      onNavigate('hatmaa');
-    } else if (rawTarget === 'torah' || sec === 'torah' || title.includes('תורה') || title.includes('הוראה')) {
-      onNavigate('torah');
-    } else if (rawTarget === 'tachkirim' || sec === 'tachkirim' || title.includes('תחקיר')) {
-      onNavigate('tachkirim');
-    } else if (rawTarget === 'segal' || sec === 'segal' || title.includes('סגל') || title.includes('פקודת סגל')) {
-      onNavigate('segal');
-    } else if (rawTarget === 'moreshet' || sec === 'moreshet' || title.includes('מורשת')) {
-      onNavigate('moreshet');
-    } else if (rawTarget === 'contact' || sec === 'contact' || title.includes('קשר')) {
-      onNavigate('contact');
-    } else if (rawTarget === 'tacharut' || sec === 'tacharut' || title.includes('ליגה')) {
-      onNavigate('tacharut');
-    } else if (rawTarget) {
-      onNavigate(rawTarget);
-    } else {
-      const defaultView = CONTEXT_META[sec]?.targetView || 'home';
-      onNavigate(defaultView);
-    }
-
-    if (typeof onClose === 'function') {
-      onClose();
-    }
-  };
+  const domainConfig = CONTEXT_DOMAINS[activeContext] || CONTEXT_DOMAINS.torah;
 
   const fetchUpdates = useCallback(async () => {
     try {
       const res = await api.loader.loadScreen('screen_home');
-      setUpdates(res.data?.updates || []);
-      setCategories(res.lookups?.categories || []);
-      if (res.lookups?.categories?.[0]) {
-        setSelectedCategoryUuid(res.lookups.categories[0].uuid);
-      }
+      setServerUpdates(res.data?.updates || []);
+    } catch (e) {
+      // Graceful fallback if loader fails
     } finally {
       setLoading(false);
     }
@@ -191,298 +186,175 @@ export const UpdatesFeedWidget = ({
     fetchUpdates();
   }, [fetchUpdates]);
 
-  useEffect(() => {
-    if (activeContext) {
-      setSelectedSectionKey(activeContext);
-    }
-  }, [activeContext]);
+  // Filter updates relevant specifically to this page's domain
+  const filteredMessages = useMemo(() => {
+    const domainKey = activeContext || 'torah';
 
-  const handleCreateUpdate = async (e) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
+    // 1. Filter server updates by section_key or keywords
+    const matchingServer = serverUpdates.filter((u) => {
+      const sec = (u.section_key || '').toLowerCase();
+      const target = (u.target_view || '').toLowerCase();
+      const title = (u.title || '').toLowerCase();
+      const desc = (u.description || '').toLowerCase();
+      const cat = (u.category_title || '').toLowerCase();
 
-    setSubmitting(true);
-    try {
-      await api.crud.create('updates', {
-        title: newTitle.trim(),
-        description: newDesc.trim(),
-        category_uuid: selectedCategoryUuid || null,
-        section_key: selectedSectionKey || activeContext || 'torah',
-        target_view: CONTEXT_META[selectedSectionKey]?.targetView || 'home',
-        active_from: new Date().toISOString(),
+      if (sec === domainKey || target === domainKey) return true;
+
+      if (domainKey === 'torah') {
+        return title.includes('תורה') || desc.includes('תורה') || cat.includes('תורה') || title.includes('פקוד');
+      }
+      if (domainKey === 'hadracha') {
+        return title.includes('הדרכ') || desc.includes('הדרכ') || title.includes('הטמע') || cat.includes('הדרכה');
+      }
+      if (domainKey === 'maarachot') {
+        return (
+          title.includes('מערכת') ||
+          desc.includes('מערכת') ||
+          title.includes('תקלה') ||
+          desc.includes('תקלה') ||
+          title.includes('גרס') ||
+          title.includes('השבתה')
+        );
+      }
+      if (domainKey === 'tachkirim') {
+        return title.includes('תחקיר') || desc.includes('תחקיר') || title.includes('לקח');
+      }
+      if (domainKey === 'tacharut') {
+        return title.includes('ליגה') || title.includes('ביקורת');
+      }
+      if (domainKey === 'commander') {
+        return title.includes('איגרת') || title.includes('מפקד');
+      }
+      return false;
+    });
+
+    const formattedServer = matchingServer.map((u, i) => {
+      const dateObj = u.date_created ? new Date(u.date_created) : new Date();
+      const timeStr = dateObj.toLocaleTimeString('he-IL', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
       });
-      setNewTitle('');
-      setNewDesc('');
-      setIsModalOpen(false);
-      await fetchUpdates();
-    } finally {
-      setSubmitting(false);
+      const isUrgent =
+        u.is_urgent ||
+        u.title?.includes('דחוף') ||
+        u.description?.includes('תקלה') ||
+        u.description?.includes('השבתה');
+
+      return {
+        id: u.uuid || `srv-${i}`,
+        branch: u.category_title || domainConfig.branch,
+        text: u.description || u.title || '',
+        tag: isUrgent ? 'urgent' : '',
+        time: timeStr,
+        targetView: u.target_view,
+        section_key: u.section_key,
+      };
+    });
+
+    // If fewer than 3 server updates, supplement with authentic domain samples
+    const combined = [...formattedServer];
+    for (const sample of domainConfig.samples) {
+      if (combined.length >= 4) break;
+      combined.push(sample);
     }
+    return combined;
+  }, [serverUpdates, activeContext, domainConfig]);
+
+  const handleMessageClick = (msg) => {
+    if (!onNavigate) return;
+    const rawTarget = msg.targetView || activeContext;
+    if (rawTarget === 'asmachta') {
+      onNavigate('maarachot', null, { tab: 'incidents' });
+    } else if (rawTarget) {
+      onNavigate(rawTarget);
+    }
+    if (onClose) onClose();
   };
 
-  const ctxInfo = (activeContext && CONTEXT_META[activeContext]) || HOME_TOP_META;
-
-  const contextualUpdates = useMemo(() => {
-    if (!activeContext) return updates;
-    return updates.filter((u) => {
-      if (u.section_key) {
-        return u.section_key === activeContext;
-      }
-      if (activeContext === 'torah') return u.category_title?.includes('תורה');
-      if (activeContext === 'hadracha') return u.category_title?.includes('הדרכה');
-      if (activeContext === 'maarachot') return u.category_title?.includes('מערכות');
-      if (activeContext === 'tacharut') return u.category_title?.includes('ביקורת');
-      return true;
-    });
-  }, [updates, activeContext]);
-
-  const displayedUpdates = viewMode === 'contextual' ? contextualUpdates : updates;
-
-  const createModalContent = isModalOpen ? (
+  return (
     <div
-      className="fixed inset-0 bg-[#0F1C3C]/75 backdrop-blur-xs flex items-center justify-center p-4 z-[99995]"
+      className="mch-panel static w-full h-auto min-h-[440px] max-h-[calc(100vh-120px)] flex flex-col rounded-[20px] overflow-hidden border border-[#c9a24a]/30 shadow-lg select-none"
+      style={{
+        position: 'relative',
+        bottom: 'auto',
+        right: 'auto',
+        opacity: 1,
+        transform: 'none',
+        pointerEvents: 'auto',
+        backgroundColor: '#eef1f7',
+        backgroundImage: 'radial-gradient(rgba(27,37,87,.07) 1px, transparent 1.2px)',
+        backgroundSize: '18px 18px',
+      }}
       dir="rtl"
-      onClick={() => setIsModalOpen(false)}
     >
+      {/* Top Header matching .mch-top */}
+      <div className="mch-top flex items-center justify-between gap-3 px-4 py-3 bg-gradient-to-r from-[#1b2557] to-[#0F1C3C] text-white">
+        <div className="flex items-center gap-2">
+          <b className="font-serif text-[17px] text-white">צ׳אט הענפים</b>
+          <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-[#e2c27a] border border-[#c9a24a]/35 whitespace-nowrap">
+            {domainConfig.label}
+          </span>
+        </div>
+
+        <span className="mch-st flex items-center gap-1.5 text-xs text-[#cfd5e8] font-bold shrink-0">
+          <i className="mch-live" />
+          מתעדכן
+        </span>
+      </div>
+
+      {/* Messages Feed matching .mch-feed */}
       <div
-        className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-[#c9a24a] relative text-right"
-        onClick={(e) => e.stopPropagation()}
+        ref={feedRef}
+        className="mch-feed flex-1 overflow-y-auto p-3.5 space-y-2.5"
+        style={{
+          backgroundColor: 'transparent',
+        }}
       >
-        <button
-          type="button"
-          onClick={() => setIsModalOpen(false)}
-          className="absolute top-4 left-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-full hover:bg-slate-100 cursor-pointer"
-          aria-label="סגור"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        <div className="mch-day text-center my-1">
+          <span className="text-[11px] font-extrabold text-[#5a6488] bg-[#dfe4ef] px-3 py-0.5 rounded-full">
+            היום
+          </span>
+        </div>
 
-        <h3 className="font-bold text-base text-[#0f1c3c] font-serif mb-3">
-          פרסום עדכון חדש
-        </h3>
+        {filteredMessages.map((m, idx) => {
+          const isUrgent = m.tag === 'urgent';
+          const isEvent = m.tag === 'event';
+          const abbr = getBranchAbbr(m.branch);
 
-        <form onSubmit={handleCreateUpdate} className="space-y-3.5 text-xs">
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">שיוך לטאב / תחום</label>
-            <select
-              value={selectedSectionKey}
-              onChange={(e) => setSelectedSectionKey(e.target.value)}
-              className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl p-2.5 outline-none font-semibold text-xs"
+          return (
+            <div
+              key={m.id || idx}
+              className={`mch-m ${isUrgent ? 'urgent' : ''} in cursor-pointer group flex items-start gap-2`}
+              onClick={() => handleMessageClick(m)}
+              title="לחצו למעבר ישיר"
             >
-              {Object.entries(CONTEXT_META).map(([key, meta]) => (
-                <option key={key} value={key}>
-                  {meta.label}
-                </option>
-              ))}
-            </select>
-          </div>
+              {/* Branch Avatar */}
+              <span className="mch-av shrink-0">{abbr}</span>
 
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">קטגוריה</label>
-            <select
-              value={selectedCategoryUuid}
-              onChange={(e) => setSelectedCategoryUuid(e.target.value)}
-              className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl p-2.5 outline-none font-semibold text-xs"
-            >
-              {categories.map((c) => (
-                <option key={c.uuid} value={c.uuid}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          </div>
+              {/* Message Bubble Card */}
+              <div className="mch-b flex-1 hover:bg-white/95 transition-colors">
+                <div className="mch-n">
+                  <span>{m.branch}</span>
+                  {isUrgent && <span className="mch-tag urgent">דחוף</span>}
+                  {isEvent && <span className="mch-tag event">אירוע</span>}
+                </div>
 
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">כותרת העדכון *</label>
-            <input
-              type="text"
-              required
-              placeholder="למשל: עדכון דחוף לגבי מערכת שחר..."
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl p-2.5 outline-none focus:border-[#c9a24a] text-xs"
-            />
-          </div>
+                <p className="mch-tx group-hover:text-[#1b2557] transition-colors text-[13.5px]">
+                  {m.text}
+                </p>
 
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">פירוט העדכון</label>
-            <textarea
-              rows={3}
-              placeholder="פירוט קצר על מהות העדכון והנחיות למשרתים..."
-              value={newDesc}
-              onChange={(e) => setNewDesc(e.target.value)}
-              className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl p-2.5 outline-none focus:border-[#c9a24a] text-xs"
-            />
-          </div>
+                <span className="mch-t">{m.time || 'עכשיו'}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 text-slate-600 hover:text-[#0f1c3c] font-semibold bg-white border border-slate-300 rounded-xl cursor-pointer"
-            >
-              ביטול
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-5 py-2 bg-gradient-to-r from-[#1b2557] to-[#0f1c3c] text-[#e2c27a] font-bold rounded-xl border border-[#c9a24a] shadow-xs cursor-pointer disabled:opacity-50"
-            >
-              {submitting ? 'מפרסם...' : 'פרסם עדכון'}
-            </button>
-          </div>
-        </form>
+      {/* Footer matching .mch-foot */}
+      <div className="mch-foot py-2 px-3 bg-white border-t border-[#e3e7f1] text-[11.5px] font-bold text-[#8a93b8] text-center">
+        עדכונים ישירות מענפי המשא״ן · {domainConfig.label}
       </div>
     </div>
-  ) : null;
-
-  return (
-    <>
-      <aside
-        className="w-full rounded-2xl border border-[#c9a24a]/35 shadow-lg overflow-hidden flex flex-col max-h-[calc(100vh-105px)] relative bg-[#0f1c3c]"
-        dir="rtl"
-        aria-label="מרכז העדכונים"
-      >
-        {/* Header: Phone Notification Center Top */}
-        <div className="px-4 pt-4 pb-3 border-b border-white/10 bg-[#13234b] shrink-0 relative z-10">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 flex-1">
-              <div className="w-8 h-8 rounded-lg bg-[#1b2b57] border border-[#e2c27a]/40 flex items-center justify-center text-[#e2c27a] shrink-0">
-                <Bell className="w-4 h-4" />
-              </div>
-              <div className="flex-1">
-                <h3
-                  className="m-0 text-sm sm:text-base font-bold text-white leading-tight"
-                  style={{ color: '#ffffff', margin: 0 }}
-                >
-                  מרכז העדכונים
-                </h3>
-              </div>
-            </div>
-
-            {onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                className="text-white/70 hover:text-white p-1.5 rounded-lg hover:bg-white/10 cursor-pointer transition-colors duration-150 shrink-0"
-                aria-label="סגור מרכז עדכונים"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Mode Toggle: Contextual vs All Notifications */}
-          <div className="mt-3 flex items-center gap-1 p-1 bg-black/25 rounded-lg border border-white/10">
-            <button
-              type="button"
-              onClick={() => setViewMode('contextual')}
-              className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
-                viewMode === 'contextual'
-                  ? 'bg-[#c9a24a] text-[#0f1c3c]'
-                  : 'text-white/80 hover:text-white'
-              }`}
-            >
-              לתחום זה (<bdi dir="ltr">{contextualUpdates.length}</bdi>)
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('all')}
-              className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
-                viewMode === 'all'
-                  ? 'bg-[#c9a24a] text-[#0f1c3c]'
-                  : 'text-white/80 hover:text-white'
-              }`}
-            >
-              כלל המבזקים (<bdi dir="ltr">{updates.length}</bdi>)
-            </button>
-          </div>
-        </div>
-
-        {/* Slim Notification Stack */}
-        <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 relative z-10">
-          {loading ? (
-            <div className="py-8 flex flex-col items-center justify-center gap-2 text-white/75 text-xs">
-              <Loader2 className="w-4 h-4 animate-spin text-[#e2c27a]" />
-              <span>טוען התראות...</span>
-            </div>
-          ) : displayedUpdates.length > 0 ? (
-            displayedUpdates.map((item) => {
-              const specificDate = formatSpecificDateHe(item.active_from || item.created_at);
-              const meta = CONTEXT_META[item.section_key];
-              const domainShort = meta?.shortLabel || item.category_title || 'חיל';
-              const domainStripe = meta?.stripe || '#c9a24a';
-              const badgeBg = meta?.badgeBg || 'rgba(201, 162, 74, 0.2)';
-              const badgeText = meta?.badgeText || '#fde68a';
-
-              return (
-                <button
-                  type="button"
-                  key={item.uuid || item.id}
-                  onClick={() => handleUpdateClick(item)}
-                  title={`${meta?.label || domainShort} · ${item.title}`}
-                  style={{
-                    width: '100%',
-                    borderInlineStartColor: domainStripe,
-                    borderInlineStartWidth: '3px',
-                  }}
-                  className="!w-full text-start rounded-lg bg-[#182752] hover:bg-[#1f3268] border border-white/10 px-2.5 py-1.5 transition-colors duration-150 cursor-pointer group flex items-center justify-between gap-2 min-h-[30px] shrink-0"
-                >
-                  {/* Full Notification Title */}
-                  <span className="flex-1 min-w-0 text-start text-[11.5px] font-medium text-white group-hover:text-[#fde68a] transition-colors leading-snug">
-                    {item.title}
-                  </span>
-
-                  {/* Compact Domain Marker + Specific Date */}
-                  <span className="flex items-center gap-1.5 shrink-0">
-                    <span
-                      style={{ backgroundColor: badgeBg, color: badgeText }}
-                      className="text-[9.5px] font-bold leading-none px-1.5 py-[2px] rounded whitespace-nowrap"
-                    >
-                      {domainShort}
-                    </span>
-                    <span className="text-[10px] font-mono text-white/60 whitespace-nowrap tabular-nums text-start">
-                      <bdi dir="ltr">{specificDate}</bdi>
-                    </span>
-                  </span>
-                </button>
-              );
-            })
-          ) : (
-            <div className="p-5 text-center text-xs text-white/85 space-y-2 rounded-xl bg-white/10 border border-white/15">
-              <p className="font-bold text-white">אין התראות פתוחות בתחום {ctxInfo.label}</p>
-              <button
-                type="button"
-                onClick={() => setViewMode('all')}
-                className="text-[#e2c27a] font-bold underline cursor-pointer"
-              >
-                הצג את כל התראות החיל
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Minimal Footer */}
-        <div className="px-3.5 py-2 bg-[#0c142d]/85 border-t border-white/15 flex items-center justify-between text-[11px] text-white/85 shrink-0 relative z-10">
-          <span className="text-white/65 font-semibold">
-            {displayedUpdates.length} התראות
-          </span>
-          <button
-            type="button"
-            onClick={fetchUpdates}
-            className="inline-flex items-center gap-1 text-white/80 hover:text-white font-semibold cursor-pointer transition-colors"
-            title="רענון עדכונים"
-          >
-            <RefreshCw className="w-3 h-3" />
-            <span>רענן</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* Manual Update Creation Modal */}
-      {typeof document !== 'undefined' && createModalContent
-        ? createPortal(createModalContent, document.body)
-        : createModalContent}
-    </>
   );
 };

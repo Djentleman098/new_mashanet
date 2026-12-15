@@ -168,8 +168,10 @@ new_mashanet/
 |       |   |   |-- ContactDirectory.jsx        # Searchable phonebook
 |       |   |-- home/
 |       |   |   |-- UpdatesFeedWidget.jsx       # Real-time notifications sidebar
-|       |   |   |-- FloatingUpdatesBell.jsx     # Bouncing bell button & popup
-|       |   |   |-- QuickLinksWidget.jsx        # System shortcuts grid
+|       |   |   |-- BranchChatWidget.jsx        # Authentic branch chat and breaking news ticker
+|       |   |   |-- CorpsPlatforms.jsx          # Authentic corps platforms quick-links grid (.happ)
+|       |   |   |-- LatestGalleryStrip.jsx      # Horizontal 5-photo auto-advancing RTL carousel
+|       |   |   |-- FloatingUpdatesBell.jsx     # Floating chat wrapper component
 |       |   |-- modals/
 |       |   |   |-- PdfPreviewModal.jsx         # Fullscreen document viewer
 |       |   |   |-- DocumentModal.jsx           # Metadata view modal
@@ -289,23 +291,55 @@ This core administration component renders a complete CRUD table for any entity 
 3. **Batch Image Uploading (העלאה במסה)**: When `entity === 'gallery_images'`, a dedicated batch form allows selecting multiple images simultaneously, applying a common subject and description, and streaming progress bar uploads.
 4. **Display Mode Switcher for Dvar HaMefaked**: In `commander_message`, the `display_mode` attribute controls whether the record is rendered as free text or an embedded PDF document. The corps seal graphic (`.hlt-seal`) was removed from the header of `KoadPage.jsx` to prevent display glitches and ensure a clean typographic presentation of the official commander letter.
 
-### 3.4 HeroBanner Gallery Tickers & User Tracking
-Location: `frontend/src/components/HeroBanner.jsx` & `frontend/src/App.jsx`
+### 3.4 HeroBanner, Landing Page Architecture & Gallery Strip
+Location: `frontend/src/components/HeroBanner.jsx`, `frontend/src/components/home/CorpsPlatforms.jsx`, `frontend/src/components/home/LatestGalleryStrip.jsx`, `frontend/src/components/home/BranchChatWidget.jsx`, `frontend/src/pages/HomePage.jsx` & `frontend/src/App.jsx`
 
-1. **Dual Running Vertical Image Tickers**:
-   - The main Hero stage features dual seamless vertical marquees showcasing the latest 10 uploaded gallery photos.
-   - **Right Side**: Moves top-to-bottom (`animate-ticker-down`).
-   - **Left Side**: Moves bottom-to-top (`animate-ticker-up`).
-   - Hovering over either ticker pauses the scroll. Clicking anywhere on the ticker immediately navigates to the Gallery view (`'gallery'`), eliminating redundant buttons on the homepage.
-2. **Logged-in User Identity Display**:
-   - The trailing end of `Navbar.jsx` renders a chip displaying the authenticated sAMAccountName / username with a badge for administrators (`מנהל`).
-3. **Usage and Session Monitoring**:
-   - `App.jsx` dispatches a `session_start` event on initial browser launch (guarded by `sessionStorage`).
-   - On every client-side view transition, `App.jsx` dispatches a `page_view` event to `/api/auth/activity`.
-4. **Cross-Table Search Dropdown & Stacking Order**:
-   - The central search input wrapper (`relative z-50`) and autocomplete dropdown (`z-[100]`) are nested within the central stage container configured with `relative z-40`.
-   - The bottom platforms strip (`הפלטפורמות החיליות`) is styled with `relative z-10`, ensuring the search autocomplete dropdown always renders gracefully on top of the platforms component without being clipped or obscured.
-   - The hero `<section>` applies `overflow-x-hidden`, preventing horizontal overflow from tickers while permitting full vertical dropdown expansion.
+#### 1. Authentic HeroBanner Design & Visual Language
+- **Background**: Styled with the authentic royal cream-to-slate radial gradient (`radial-gradient(at center center, #FBF3E4 0%, #D8DFEC 80%)`), layered with decorative gradient drifts (`hrcDrift`), starlight twinkle particles (`hrcTw`), and a subtle watermark of the corps outline logo (`hrc-wm`).
+- **Typography & Brand Titles**:
+  - Pre-title: `משא״נט · מרכז הידע והפלטפורמה המרכזית של חיל המשא״ן` in gold bold font with tracked spacing.
+  - Main Title: `חיל משאבי האנוש` styled in deep navy (`#1B2557`) using `Frank Ruhl Libre` (900 weight, 64px–96px).
+  - Motto: `מצוינים באנשים` alongside the glowing gold separator line (`.hrc-hl`).
+- **3D Emblem with Interactive Tilt**:
+  - The left column houses the 3D rotating gold emblem (`.hrc-hero-logo`) featuring rotating orbits, rings, and shining badge (`.hrc-mark`).
+  - Interactive mouse movement listener dynamically updates `--rx` and `--ry` angles for a responsive 3D tilt effect.
+- **Cross-Table Fuzzy Search**:
+  - The search input bar (`Search`) retains 100% functional fidelity: debounced query against `/api/search`, autocomplete dropdown, fuzzy matching reasons, entity badges, dates, and click-outside dismissal.
+  - Restyled as a clean, rounded white-and-gold card tailored to the light hero background.
+- **Full-Width Stage & Side Tickers Removal**:
+  - The legacy vertical tickers on the right and left sides were completely removed from the HeroBanner, opening up the central stage to full horizontal breadth.
+
+#### 2. Landing Page Layout (`HomePage.jsx`)
+Directly beneath the HeroBanner on the landing page:
+1. **Mission & Vision Section Removal**: The legacy `#mission` section (ייעוד וחזון החיל) was completely removed.
+2. **Corps Platforms Component (`CorpsPlatforms.jsx`)**:
+   - Replaces the mission section, styled with the authentic `.happ` card layout (`bg-[#F0F3FA]`, rounded corners, subtle navy border).
+   - Features quick-access platform buttons (`אנשים`, `תנופה`, `ינשוף`, `מערכת הפניות`, `גאנט חילי`, `מרכז משא״ן 360`), each with deep-navy gradient iconography, gold borders, and smooth hover lift.
+   - The `משא״ן 360` button is distinguished by a royal gold gradient and `360` pill badge.
+   - Dynamic data integration from `screen_home` (`links` table) with graceful fallback to standard corps applications.
+3. **Horizontal Latest Gallery Strip (`LatestGalleryStrip.jsx`)**:
+   - Horizontal carousel showing 5 latest photos simultaneously across responsive breakpoints (5 on desktop, 3 on tablet, 2 on mobile).
+   - Operates in strict RTL (Right-to-Left) direction with circular image wrapping.
+   - Navigation controls: Right arrow (previous in RTL) and Left arrow (next in RTL).
+   - Smooth auto-advance loop every 4.5 seconds with automatic hover pause.
+   - Lightbox preview modal on card click, with direct link to the full photo archive (`/gallery`).
+
+#### 3. Real-Time Branch Chat & Inner Page Updates Sidebar (`BranchChatWidget.jsx` & `UpdatesFeedWidget.jsx`)
+- Replaces the legacy floating bell with the authentic "צ׳אט הענפים" widget:
+  - **Pulsing FAB Button (`.mch-fab`)**: Circular navy button with gold icon and border, breathing animation (`mchxBreath`), pulsating gold rings (`mchxRing`), and red unread counter badge.
+  - **3-Second Auto-Open**: Automatically unfolds on the homepage 3 seconds after page load unless dismissed in the current session (`sessionStorage.getItem('mnt_chat_closed')`).
+  - **Branch Chat Window (`.mch-panel`)**: Telegram/chat-style feed with navy header, live pulsing indicator (`מתעדכן`), day separator (`היום`), branch avatar abbreviations (`תוה״ד`, `תוב״ם`, `כ״א`, `ביקורת`, `קמש״ר`, `נפגעים`), urgent tags (`דחוף`), and timestamps.
+  - **Inner Screen Updates Center as Filtered Branch Chat (`UpdatesFeedWidget.jsx`)**:
+    - Transformed to render the exact authentic `.mch-panel` branch chat design on inner pages (`torah`, `hatmaa`, `maarachot`, `tachkirim`, etc.).
+    - Dynamically filtered strictly to the active screen's domain, featuring custom domain badges and topic-specific messages.
+  - **Removal of Redundant Back-to-Home Bar**: The sticky `BackToHomeBar` was removed from inner pages, providing an uncluttered view with navigation handled cleanly via the top Navbar.
+  - **Direct Smart Routing**: Clicking any chat message navigates straight to the relevant operational section and sub-tab (e.g. system incidents, versions, commander letters, doctrine, guidance).
+  - **Journalist Ticker in Loop (`.mchx-peek`)**: When the chat is closed, an animated breaking news ticker pops up in a 22-second loop. It features a 2.2-second live typing indicator (`... מקליד`), followed by the message preview, offering instant click-to-open or dismissal.
+
+#### 4. Usage and Session Monitoring
+- `App.jsx` dispatches a `session_start` event on initial browser launch (guarded by `sessionStorage`).
+- On every client-side view transition, `App.jsx` dispatches a `page_view` event to `/api/auth/activity`.
+- Authenticated user identity and role badges are rendered in the trailing section of `Navbar.jsx`.
 
 ### 3.5 Contact Board Architecture ("Stand at Your Service" / עומדים לרשותכם)
 Location: `frontend/src/components/contact/StandAtYourServiceBoard.jsx` & `frontend/src/pages/ContactPage.jsx`

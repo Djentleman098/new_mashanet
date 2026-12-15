@@ -5,8 +5,6 @@ import { Bell, ArrowDown, BookOpen, Flame, Users, Images } from 'lucide-react';
 import { Navbar } from './components/Navbar';
 import { HeroBanner } from './components/HeroBanner';
 import { Footer } from './components/Footer';
-import { UpdatesFeedWidget } from './components/home/UpdatesFeedWidget';
-import { BackToHomeBar } from './components/common/BackToHomeBar';
 import { api } from './api/axiosClient';
 
 // עמודי המערכת מתיקיית pages
@@ -27,7 +25,7 @@ import { TacharutPage } from './pages/TacharutPage';
 import { ContactPage } from './pages/ContactPage';
 import { AdminPage } from './pages/AdminPage';
 import { UnderConstructionPage } from './pages/UnderConstructionPage';
-import { FloatingUpdatesBell } from './components/home/FloatingUpdatesBell';
+import { BranchChatWidget } from './components/home/BranchChatWidget';
 
 const VIEW_TO_CONTEXT = {
   koad: 'commander',
@@ -41,8 +39,6 @@ const VIEW_TO_CONTEXT = {
   bikoret: 'tacharut',
   contact: 'contact',
 };
-
-const VIEWS_WITH_UPDATES = new Set(['torah', 'hatmaa', 'maarachot', 'asmachta']);
 
 function getInitialRouteState() {
   if (typeof window === 'undefined') {
@@ -113,8 +109,6 @@ export default function App() {
     return VIEW_TO_CONTEXT[currentView] || null;
   }, [currentView]);
 
-  const showUpdatesSidebar = VIEWS_WITH_UPDATES.has(currentView);
-
   const canAccessAdmin = Boolean(
     currentUser?.is_admin ||
     (currentUser?.allowed_entities && currentUser.allowed_entities.length > 0)
@@ -158,7 +152,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0F1C3C] text-[#1C2647] pt-[68px]">
+    <div className="min-h-screen flex flex-col bg-[#fbfaf6] text-[#1C2647] pt-[68px] font-['Assistant',sans-serif]">
       {/* מעטפת ניווט עליונה אותנטית של משא״נט */}
       <Navbar
         currentView={currentView}
@@ -174,31 +168,13 @@ export default function App() {
 
       {/* תוכן העמוד הנבחר + קומפוננטת עדכונים בצד ימין בעמודים המורשים בלבד */}
       <main className="flex-1 w-full bg-[#fbfaf6] relative">
-        {/* כפתור חזרה לעמוד הראשי אחיד בפינה הימנית העליונה בכל העמודים הפנימיים */}
-        {currentView !== 'home' && (
-          <BackToHomeBar onGoHome={() => handleNavigate('home')} />
-        )}
-
         {currentView === 'admin' ? (
-          <div className="max-w-[1560px] mx-auto px-2 sm:px-4 lg:px-6 py-6">
+          <div className="max-w-[1240px] mx-auto px-2 sm:px-4 lg:px-6 py-6">
             <AdminPage />
           </div>
         ) : (
-          <div className="max-w-[1560px] mx-auto px-2 sm:px-4 lg:px-6 flex flex-col lg:flex-row gap-6 items-start">
-            {/* לוח עדכונים בצד ימין (RTL: איבר ראשון בשורת flex מופיע מימין) */}
-            {showUpdatesSidebar && (
-              <div
-                id="updates-feed-anchor"
-                className="w-full lg:w-[300px] xl:w-[325px] shrink-0 lg:sticky lg:top-[84px] py-4 z-20 order-2 lg:order-1 scroll-mt-24"
-              >
-                <UpdatesFeedWidget
-                  activeContext={activeContextKey}
-                  onNavigate={handleNavigate}
-                />
-              </div>
-            )}
-
-            <div className={`flex-1 min-w-0 w-full ${showUpdatesSidebar ? 'order-1 lg:order-2' : ''}`}>
+          <div className="max-w-[1240px] mx-auto px-2 sm:px-4 lg:px-6 py-4">
+            <div className="w-full">
               {currentView === 'home' && <HomePage onNavigate={handleNavigate} />}
               {currentView === 'torah' && <TorahPage />}
               {currentView === 'asmachta' && <AsmachtaPage />}
@@ -228,8 +204,14 @@ export default function App() {
       {/* פוטר המערכת האותנטי */}
       <Footer onNavigate={handleNavigate} />
 
-      {/* אייקון התראות מקפץ וצף בפינה התחתונה במסך הבית בלבד */}
-      {currentView === 'home' && <FloatingUpdatesBell onNavigate={handleNavigate} />}
+      {/* צ׳אט הענפים והמבזקים בפינה הימנית התחתונה - זמין בכלל המסכים ופתוח במסכים הרלוונטיים */}
+      {currentView !== 'admin' && (
+        <BranchChatWidget
+          onNavigate={handleNavigate}
+          currentView={currentView}
+          activeContext={activeContextKey}
+        />
+      )}
     </div>
   );
 }

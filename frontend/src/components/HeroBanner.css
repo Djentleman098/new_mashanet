@@ -1,0 +1,629 @@
+/* ==========================================================================
+   HeroBanner Component-Scoped Styles
+   Authentic visual restoration matching reference ogmashanet.html
+   ========================================================================== */
+
+/* Top Section Container */
+.hrc-hero-section {
+  position: relative;
+  width: 100%;
+  min-height: calc(100vh - 68px);
+  min-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background-color: transparent;
+  background-image: radial-gradient(at center center, #FBF3E4 0%, #D8DFEC 80%);
+  overflow-x: clip;
+  overflow-y: visible;
+  border-bottom: 1px solid rgba(201, 162, 74, 0.25);
+  user-select: none;
+  box-sizing: border-box;
+}
+
+/* Background Drift Layer (:before from authentic Elementor container 162a4eb) */
+.hrc-hero-section::before {
+  content: "";
+  position: absolute;
+  top: -10%;
+  left: -10%;
+  width: 120%;
+  height: 120%;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(circle at 10% 22%, rgba(47, 166, 222, 0.20), rgba(47, 166, 222, 0) 240px),
+              radial-gradient(circle at 92% 86%, rgba(27, 37, 87, 0.12), rgba(27, 37, 87, 0) 300px),
+              radial-gradient(circle at 62% 10%, rgba(42, 110, 156, 0.15), rgba(42, 110, 156, 0) 180px),
+              radial-gradient(circle at 34% 88%, rgba(226, 194, 122, 0.22), rgba(226, 194, 122, 0) 220px),
+              linear-gradient(118deg, rgba(226, 194, 122, 0) 18%, rgba(226, 194, 122, 0.14) 30%, rgba(226, 194, 122, 0) 40%, rgba(226, 194, 122, 0.09) 48%, rgba(226, 194, 122, 0) 58%);
+  animation: hrcDrift 16s ease-in-out infinite alternate;
+}
+
+/* Background Star Particles Layer (:after from authentic Elementor container 162a4eb) */
+.hrc-hero-section::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: radial-gradient(2.2px 2.2px at 97.9% 39.3%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.2px 2.2px at 9.7% 48.7%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.0px 1.0px at 45.4% 15.7%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.6px 1.6px at 99.1% 54.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.0px 2.0px at 87.9% 13.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.0px 2.0px at 9.2% 28.6%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.3px 2.3px at 25.1% 44.4%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.7px 1.7px at 11.5% 30.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.5px 1.5px at 35.1% 42.9%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.6px 1.6px at 34.8% 1.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.3px 1.3px at 46.3% 2.3%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.7px 1.7px at 10.3% 41.3%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.1px 2.1px at 27.9% 42.2%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(0.9px 0.9px at 20.2% 57.4%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.0px 2.0px at 86.0% 72.6%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.9px 1.9px at 21.8% 13.3%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.6px 2.6px at 89.4% 20.5%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.2px 2.2px at 61.7% 30.8%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.2px 2.2px at 64.4% 37.9%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.7px 1.7px at 63.0% 99.0%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.1px 2.1px at 4.2% 26.5%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.0px 2.0px at 32.7% 85.0%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.5px 1.5px at 23.6% 8.0%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.1px 2.1px at 13.5% 59.7%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.5px 2.5px at 68.0% 82.7%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.8px 1.8px at 100.0% 34.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(0.9px 0.9px at 44.8% 40.9%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.9px 1.9px at 82.1% 76.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.2px 2.2px at 8.7% 55.3%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.1px 1.1px at 35.0% 90.6%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.4px 1.4px at 77.7% 12.9%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.9px 1.9px at 77.7% 56.3%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.8px 1.8px at 79.1% 58.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.1px 1.1px at 82.2% 94.4%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.5px 1.5px at 5.6% 26.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.2px 1.2px at 8.3% 71.6%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.9px 1.9px at 12.2% 90.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.7px 1.7px at 31.7% 59.8%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.5px 1.5px at 13.7% 57.5%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.6px 2.6px at 51.6% 94.5%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.9px 1.9px at 40.3% 75.4%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.8px 1.8px at 77.5% 36.4%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.9px 1.9px at 99.1% 51.8%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.1px 2.1px at 99.3% 6.8%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.6px 2.6px at 70.8% 25.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(0.8px 0.8px at 63.3% 41.8%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.3px 1.3px at 62.1% 81.2%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.3px 2.3px at 87.3% 97.5%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.1px 2.1px at 52.4% 47.0%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.2px 2.2px at 4.0% 99.3%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.2px 2.2px at 85.3% 45.7%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.8px 1.8px at 78.0% 88.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.1px 1.1px at 43.0% 90.0%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.9px 1.9px at 11.9% 54.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.1px 2.1px at 31.6% 68.7%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.3px 1.3px at 62.4% 40.2%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.2px 1.2px at 16.2% 33.7%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.5px 1.5px at 84.9% 57.5%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.4px 2.4px at 9.9% 18.2%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.0px 1.0px at 7.7% 74.1%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.7px 1.7px at 42.9% 68.2%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.6px 1.6px at 37.8% 24.9%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.2px 1.2px at 37.6% 10.4%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.1px 2.1px at 78.6% 80.6%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.2px 2.2px at 35.8% 94.0%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.1px 2.1px at 66.5% 12.4%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.6px 1.6px at 82.0% 99.6%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.1px 1.1px at 43.7% 88.7%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.7px 1.7px at 94.3% 61.6%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.2px 1.2px at 93.0% 49.0%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.0px 1.0px at 37.0% 90.7%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.4px 1.4px at 21.3% 91.5%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.7px 1.7px at 94.7% 75.6%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.7px 1.7px at 77.1% 83.5%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.1px 1.1px at 70.7% 46.9%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.4px 2.4px at 76.3% 73.6%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.9px 1.9px at 69.2% 95.2%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.3px 2.3px at 9.1% 43.8%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.5px 1.5px at 41.9% 54.3%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.2px 1.2px at 59.8% 73.2%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.3px 2.3px at 1.8% 59.5%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.3px 1.3px at 4.6% 72.9%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.5px 2.5px at 93.2% 80.8%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.9px 1.9px at 88.1% 93.2%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.2px 2.2px at 35.6% 82.5%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.4px 2.4px at 51.0% 87.9%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.5px 1.5px at 85.4% 71.3%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.8px 1.8px at 36.3% 84.7%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(2.5px 2.5px at 98.7% 12.4%, rgba(184,144,47,.6), transparent),
+                    radial-gradient(1.7px 1.7px at 7.7% 80.0%, rgba(184,144,47,.6), transparent);
+  animation: hrcTw 5s ease-in-out infinite alternate;
+}
+
+/* Background Animations */
+@keyframes hrcDrift {
+  to { transform: translate(2.5%, -2%) scale(1.05); }
+}
+
+@keyframes hrcTw {
+  from { opacity: 0.35; }
+  to { opacity: 0.9; }
+}
+
+/* Central Content Container (.e-con-inner) */
+.hrc-hero-section .hrc-hero-inner {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: min(100%, 1240px);
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 70px 20px;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 30px;
+}
+
+@media (max-width: 1024px) {
+  .hrc-hero-section .hrc-hero-inner {
+    padding: 60px 20px 40px;
+    flex-direction: column-reverse;
+    gap: 20px;
+  }
+}
+
+@media (max-width: 767px) {
+  .hrc-hero-section .hrc-hero-inner {
+    padding: 40px 16px 50px;
+    flex-direction: column-reverse;
+    gap: 16px;
+  }
+}
+
+/* ==========================================================================
+   Background Watermark (.hrc-wm)
+   Proportioned and positioned to match reference ogmashanet.html
+   ========================================================================== */
+.hrc-wm-wrapper {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  margin: 0;
+}
+
+.hrc-wm {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.hrc-wm img {
+  position: absolute;
+  right: -9%;
+  top: 2%;
+  height: 112%;
+  width: auto;
+  max-width: none !important;
+  opacity: 0.06;
+  animation: hrcWm 28s ease-in-out infinite alternate;
+  pointer-events: none;
+  user-select: none;
+}
+
+@keyframes hrcWm {
+  to { transform: translate(-3%, -2%) rotate(-2.5deg); }
+}
+
+@media (max-width: 1024px) {
+  .hrc-wm-wrapper,
+  .hrc-wm {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   Two Columns Layout
+   ========================================================================== */
+.hrc-hero-col-text {
+  width: calc((100% - 30px) / 2);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  justify-content: center;
+  position: relative;
+  z-index: 20;
+  box-sizing: border-box;
+}
+
+.hrc-hero-col-emblem {
+  width: calc((100% - 30px) / 2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 10;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1024px) {
+  .hrc-hero-col-text {
+    width: 100%;
+    align-items: center;
+    text-align: center;
+  }
+
+  .hrc-hero-col-emblem {
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   Typography Hierarchy & Entrance Animations
+   ========================================================================== */
+.hrc-tagline {
+  font-family: 'Assistant', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #B8902F;
+  margin-bottom: 10px;
+  line-height: 1.4;
+}
+
+.hrc-headline {
+  font-family: 'Frank Ruhl Libre', serif;
+  font-size: 96px;
+  font-weight: 900;
+  line-height: 1.02em;
+  color: #1B2557;
+  margin: 0 0 4px 0;
+  animation: hrcRise 1.4s 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes hrcRise {
+  from {
+    opacity: 0;
+    transform: translateY(46px);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(-30% -5% -30% -5%);
+  }
+}
+
+@media (max-width: 1024px) {
+  .hrc-headline {
+    font-size: 72px;
+  }
+}
+
+@media (max-width: 767px) {
+  .hrc-headline {
+    font-size: 52px;
+  }
+}
+
+/* Gold Gradient Divider Line */
+.hrc-hl {
+  height: 3px;
+  width: 0;
+  background: linear-gradient(270deg, #B8902F, rgba(184, 144, 47, 0));
+  box-shadow: 0 0 14px rgba(201, 162, 74, 0.45);
+  animation: hrcHl 1.6s 1s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+  margin: 6px 0;
+}
+
+@keyframes hrcHl {
+  to { width: min(380px, 80vw); }
+}
+
+@media (max-width: 1024px) {
+  .hrc-hl {
+    margin: 6px auto;
+    background: linear-gradient(90deg, rgba(184, 144, 47, 0), #B8902F 50%, rgba(184, 144, 47, 0));
+  }
+}
+
+/* Motto */
+.hrc-motto {
+  font-family: 'Frank Ruhl Libre', serif;
+  font-size: 42px;
+  font-weight: 500;
+  color: #1B2557;
+  margin: 6px 0 10px 0;
+  line-height: 1.15;
+}
+
+@media (max-width: 767px) {
+  .hrc-motto {
+    font-size: 30px;
+  }
+}
+
+/* Subtitle */
+.hrc-subtitle {
+  font-family: 'Assistant', sans-serif;
+  margin: 0 0 24px 0;
+  font-size: 19px;
+  line-height: 1.6;
+  font-weight: 700;
+  color: #3C4566;
+  max-width: 520px;
+}
+
+@media (max-width: 767px) {
+  .hrc-subtitle {
+    font-size: 17px;
+    margin-bottom: 20px;
+  }
+}
+
+/* ==========================================================================
+   Animated Emblem Stage, Logo, Orbit Rings, and Lighting Effects
+   ========================================================================== */
+.hrc-stage {
+  perspective: 900px;
+  display: grid;
+  place-items: center;
+  padding: 110px 0;
+  width: 100%;
+}
+
+.hrc-hero-logo {
+  --rx: 0deg;
+  --ry: 0deg;
+  position: relative;
+  width: 420px;
+  height: 420px;
+  display: grid;
+  place-items: center;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform-style: preserve-3d;
+}
+
+/* Radial Glow Behind Logo */
+.hrc-glow {
+  position: absolute;
+  inset: -60px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 224, 160, 0.95), rgba(255, 224, 160, 0.4) 50%, rgba(255, 224, 160, 0) 100%);
+  animation: hrcPulse 5s ease-in-out infinite;
+}
+
+/* Central SVG Gold Concentric Rings */
+.hrc-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hrc-ring circle {
+  fill: none;
+  stroke: #C9A24A;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.hrc-ring .r1 {
+  stroke-width: 1.4;
+  stroke-dasharray: 654;
+  stroke-dashoffset: 654;
+  transform: rotate(-90deg);
+  animation: hrcDraw 2.4s 0.5s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+}
+
+.hrc-ring .r2 {
+  stroke-width: 1.1;
+  stroke-dasharray: 2 7;
+  opacity: 0;
+  animation: hrcFade 1.2s 2.4s forwards, hrcSpin 90s linear infinite;
+}
+
+/* Orbital Rings & Satellites */
+.hrc-orbit {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(27, 37, 87, 0.10);
+  opacity: 0;
+  animation: hrcFade 1.5s 2s forwards, hrcSpin var(--t) linear infinite var(--dir);
+}
+
+.hrc-orbit i {
+  position: absolute;
+  border-radius: 50%;
+  width: var(--s);
+  height: var(--s);
+  left: 50%;
+  top: calc(var(--s) / -2);
+  margin-left: calc(var(--s) / -2);
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.08);
+}
+
+.o1 {
+  inset: -10%;
+  --t: 28s;
+  --dir: normal;
+}
+
+.o1 i {
+  --s: 14px;
+  background: #2A6E9C;
+}
+
+.o1 i:nth-child(2) {
+  top: auto;
+  bottom: calc(var(--s) / -2);
+  --s: 9px;
+  background: #C9A24A;
+}
+
+.o2 {
+  inset: -22%;
+  --t: 44s;
+  --dir: reverse;
+  border-style: dashed;
+  border-color: rgba(201, 162, 74, 0.28);
+}
+
+.o2 i {
+  --s: 18px;
+  background: #1B2557;
+}
+
+.o3 {
+  inset: -34%;
+  --t: 70s;
+  --dir: normal;
+  border-color: rgba(27, 37, 87, 0.06);
+}
+
+.o3 i {
+  --s: 8px;
+  background: #5BB4E0;
+}
+
+.o3 i:nth-child(2) {
+  left: 0;
+  top: 50%;
+  background: #C9A24A;
+}
+
+.o3 i:nth-child(3) {
+  left: 100%;
+  top: 50%;
+  --s: 11px;
+  background: #DCE2EE;
+  box-shadow: 0 0 0 1px rgba(27, 37, 87, 0.15);
+}
+
+/* Central Emblem Mark & Floating Animation */
+.hrc-mark {
+  position: relative;
+  height: 300px;
+  aspect-ratio: 620/900;
+  animation: hrcIn 1.6s 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both, hrcFloat 7s 1.8s ease-in-out infinite;
+  filter: drop-shadow(0 24px 30px rgba(27, 37, 87, 0.22));
+  transform: translateZ(40px);
+}
+
+.hrc-mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  max-width: none;
+}
+
+/* Metallic Light Shine Effect Across Emblem */
+.hrc-shine {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: url(/img/hr-corps-logo.png) center/contain no-repeat;
+  mask: url(/img/hr-corps-logo.png) center/contain no-repeat;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0) 40%, rgba(255, 240, 205, 0.9) 50%, rgba(255, 255, 255, 0) 60%);
+  background-size: 300% 100%;
+  background-position: 150% 0;
+  animation: hrcShine 6s 2.6s ease-in-out infinite;
+}
+
+/* Animation Keyframes */
+@keyframes hrcIn {
+  from {
+    opacity: 0;
+    transform: scale(0.75) translateY(20px);
+    filter: blur(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateZ(40px);
+    filter: drop-shadow(0 24px 30px rgba(27, 37, 87, 0.22));
+  }
+}
+
+@keyframes hrcFloat {
+  0%, 100% { transform: translateZ(40px) translateY(0); }
+  50% { transform: translateZ(40px) translateY(-12px); }
+}
+
+@keyframes hrcDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes hrcFade {
+  to { opacity: 1; }
+}
+
+@keyframes hrcSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes hrcPulse {
+  0%, 100% { opacity: 0.6; transform: scale(0.94); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+@keyframes hrcShine {
+  0%, 50% { background-position: 150% 0; }
+  78%, 100% { background-position: -50% 0; }
+}
+
+/* ==========================================================================
+   Responsive Breakpoints: Tablet (<=1024px) & Mobile (<=767px)
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .hrc-stage {
+    padding: 80px 0 40px;
+  }
+  .hrc-hero-logo {
+    width: 300px;
+    height: 300px;
+  }
+  .hrc-mark {
+    height: 215px;
+  }
+}
+
+@media (max-width: 767px) {
+  .hrc-stage {
+    padding: 60px 0 20px;
+  }
+  .hrc-hero-logo {
+    width: 210px;
+    height: 210px;
+  }
+  .hrc-mark {
+    height: 150px;
+  }
+  .o3 {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   Reduced Motion Accessibility
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .hrc-hero-section *,
+  .hrc-hero-section::before,
+  .hrc-hero-section::after {
+    animation: none !important;
+    opacity: 1 !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .hrc-hl {
+    width: min(380px, 80vw) !important;
+  }
+}

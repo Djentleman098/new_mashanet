@@ -15,7 +15,7 @@ export const Footer = ({ onNavigate }) => {
                 <img decoding="async" src="/img/hr-corps-logo.png" alt="לוגו חיל המשא״ן" />
               </span>
               <span className="hft2-name">
-                <b>משאנ״ט 2.0</b>
+                <b>משא״נט 2.0</b>
                 <small>מרכז הידע והפלטפורמה המרכזית של חיל המשא״ן</small>
               </span>
             </button>
@@ -43,7 +43,7 @@ export const Footer = ({ onNavigate }) => {
 
           <div className="hft2-bot">
             <span>חיל משאבי האנוש · אכ״א</span>
-            <span>משאנ״ט 2.0 · <bdi dir="ltr">2027</bdi></span>
+            <span>משא״נט 2.0 · <bdi dir="ltr">2027</bdi></span>
           </div>
         </div>
       </div>

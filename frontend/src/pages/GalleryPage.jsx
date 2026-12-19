@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Images, Loader2, Search, X, Tag, Download, Calendar } from 'lucide-react';
 import { PageHeroHeader } from '../components/common/PageHeroHeader';
+import { GalleryLightboxModal } from '../components/modals/GalleryLightboxModal';
 import { api } from '../api/axiosClient';
 
 export const GalleryPage = () => {
@@ -17,7 +18,13 @@ export const GalleryPage = () => {
       try {
         const res = await api.loader.loadScreen('screen_gallery');
         if (mounted) {
-          setImages(res.data?.images || res.data?.items || []);
+          const fetchedImages = res.data?.images || res.data?.items || [];
+          const sorted = [...fetchedImages].sort((a, b) => {
+            const timeA = new Date(a.image_date || a.created_at || 0).getTime();
+            const timeB = new Date(b.image_date || b.created_at || 0).getTime();
+            return timeB - timeA;
+          });
+          setImages(sorted);
           setSubjects(res.data?.subjects || res.lookups?.gallery_subjects || []);
         }
       } finally {
@@ -138,26 +145,23 @@ export const GalleryPage = () => {
                   onClick={() => setActiveModalImage(img)}
                   className="group relative bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-2xs hover:shadow-sm hover:border-[#c9a24a] transition-colors duration-150 cursor-pointer flex flex-col"
                 >
-                  {/* Photo Container */}
+                  {/* Photo Container - Clean display without blue overlay banner */}
                   <div className="w-full aspect-[4/3] bg-slate-100 overflow-hidden relative">
                     <img
                       src={api.file.getPreviewUrl(img.file_path)}
                       alt={img.title || 'תמונת גלריה'}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-200"
                       loading="lazy"
                     />
-                    <span className="absolute top-2.5 end-2.5 px-2.5 py-0.5 rounded-md text-[10.5px] font-semibold bg-[#0f1c3c]/85 text-[#e2c27a] border border-white/20">
-                      {subTitle}
-                    </span>
                   </div>
 
                   {/* Caption Info */}
-                  <div className="p-3.5 flex flex-col justify-between flex-1 gap-1.5">
+                  <div className="p-3 flex flex-col justify-between flex-1 gap-1">
                     <h3 className="font-semibold text-xs sm:text-sm text-[#0f1c3c] font-serif line-clamp-1 group-hover:text-[#8c6b1f] transition-colors">
                       {img.title || ''}
                     </h3>
                     {img.description && (
-                      <p className="text-[11.5px] text-slate-500 line-clamp-2 leading-relaxed">
+                      <p className="text-[11.5px] text-slate-500 line-clamp-1 leading-relaxed">
                         {img.description}
                       </p>
                     )}
@@ -175,70 +179,11 @@ export const GalleryPage = () => {
       </div>
 
       {/* Lightbox Modal */}
-      {activeModalImage && (
-        <div
-          className="fixed inset-0 bg-[#0F1C3C]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 z-[99995] animate-in fade-in duration-200"
-          dir="rtl"
-          onClick={() => setActiveModalImage(null)}
-        >
-          <div
-            className="bg-white rounded-3xl overflow-hidden shadow-2xl border border-[#c9a24a] max-w-4xl w-full flex flex-col relative"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="bg-[#0f1c3c] text-white p-4 flex items-center justify-between border-b border-[#c9a24a]/40">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#e2c27a] text-[#0f1c3c]">
-                  {subjectsMap[activeModalImage.gallery_subject_uuid] || 'גלריה'}
-                </span>
-                <h3 className="font-bold text-sm sm:text-base font-serif text-[#e2c27a]">
-                  {activeModalImage.title || ''}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveModalImage(null)}
-                className="text-slate-300 hover:text-white p-1 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Large Image Stage */}
-            <div className="w-full max-h-[65vh] bg-slate-950 flex items-center justify-center overflow-hidden">
-              <img
-                src={api.file.getPreviewUrl(activeModalImage.file_path)}
-                alt={activeModalImage.title || 'תמונה'}
-                className="max-w-full max-h-[65vh] object-contain"
-              />
-            </div>
-
-            {/* Footer with Description & Download */}
-            <div className="p-4 sm:p-5 bg-[#fbfaf6] flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-200">
-              <div className="flex-1">
-                {activeModalImage.description ? (
-                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-serif">
-                    {activeModalImage.description}
-                  </p>
-                ) : (
-                  <p className="text-xs text-slate-400">ללא תיאור נוסף.</p>
-                )}
-              </div>
-
-              <a
-                href={api.file.getDownloadUrl(activeModalImage.file_path)}
-                target="_blank"
-                rel="noreferrer"
-                download
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] border border-[#c9a24a]/50 rounded-lg text-xs font-semibold transition-colors duration-150 shadow-2xs cursor-pointer shrink-0 self-end sm:self-center"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>הורדת תמונה</span>
-              </a>
-            </div>
-          </div>
-        </div>
-      )}
+      <GalleryLightboxModal
+        image={activeModalImage}
+        onClose={() => setActiveModalImage(null)}
+        subjectTitle={activeModalImage ? subjectsMap[activeModalImage.gallery_subject_uuid] : ''}
+      />
     </div>
   );
 };

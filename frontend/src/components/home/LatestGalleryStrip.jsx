@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ChevronRight, ChevronLeft, ArrowLeft, Loader2, Eye } from 'lucide-react';
 import { api } from '../../api/axiosClient';
+import { GalleryLightboxModal } from '../modals/GalleryLightboxModal';
 
 // Authentic fallback samples if gallery has few or no items in DB yet
 const FALLBACK_SAMPLES = [
@@ -77,7 +78,13 @@ export const LatestGalleryStrip = ({ onNavigate }) => {
         // Deduplicate images by uuid or file_path
         const seen = new Set();
         const unique = [];
-        for (const img of serverImgs) {
+        const sortedServerImgs = [...serverImgs].sort((a, b) => {
+          const timeA = new Date(a.image_date || a.created_at || 0).getTime();
+          const timeB = new Date(b.image_date || b.created_at || 0).getTime();
+          return timeB - timeA;
+        });
+
+        for (const img of sortedServerImgs) {
           const key = img.uuid || img.file_path;
           if (key && !seen.has(key)) {
             seen.add(key);
@@ -223,10 +230,10 @@ export const LatestGalleryStrip = ({ onNavigate }) => {
                 <div
                   key={`${img.uuid || idx}-${startIndex}`}
                   onClick={() => setSelectedImage(img)}
-                  className="relative rounded-xl overflow-hidden border border-[#c9a24a]/30 bg-slate-900 shadow-xs hover:shadow-md hover:border-[#c9a24a] transition-all duration-200 cursor-pointer group aspect-[4/3] flex flex-col justify-end"
+                  className="relative rounded-xl overflow-hidden border border-[#c9a24a]/30 bg-slate-900 shadow-xs hover:shadow-md hover:border-[#c9a24a] transition-all duration-200 cursor-pointer group aspect-[4/3] flex items-center justify-center"
                   title={img.title || 'תמונה מהגלריה'}
                 >
-                  {/* Image */}
+                  {/* Clean Image with zero overlay text covering the photo */}
                   <img
                     src={src}
                     alt={img.title || 'גלריית חיל המשא״ן'}
@@ -238,16 +245,6 @@ export const LatestGalleryStrip = ({ onNavigate }) => {
                       }
                     }}
                   />
-
-                  {/* Subtle dark gradient overlay at bottom for legible caption */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-
-                  {/* Caption / Title */}
-                  <div className="relative z-10 p-2 text-right">
-                    <h4 className="text-[11.5px] font-bold text-white line-clamp-1 group-hover:text-[#fde68a] transition-colors">
-                      {img.title || 'אירוע חילי'}
-                    </h4>
-                  </div>
 
                   {/* Hover Quick-view Icon */}
                   <div className="absolute top-2 left-2 z-10 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -280,62 +277,12 @@ export const LatestGalleryStrip = ({ onNavigate }) => {
         )}
       </div>
 
-      {/* Quick Image Preview Lightbox Modal */}
-      {selectedImage && (
-        <div
-          className="fixed inset-0 z-[99999] bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
-          onClick={() => setSelectedImage(null)}
-        >
-          <div
-            className="relative max-w-3xl w-full bg-[#0F1C3C] border border-[#c9a24a]/50 rounded-2xl overflow-hidden shadow-2xl p-4 text-right"
-            onClick={(e) => e.stopPropagation()}
-            dir="rtl"
-          >
-            <button
-              type="button"
-              onClick={() => setSelectedImage(null)}
-              className="absolute top-4 left-4 w-9 h-9 rounded-full bg-black/50 hover:bg-black/80 text-white border border-white/20 flex items-center justify-center cursor-pointer transition-colors z-20"
-            >
-              ✕
-            </button>
-
-            <div className="w-full max-h-[70vh] flex items-center justify-center overflow-hidden rounded-xl bg-black/50 mb-3">
-              <img
-                src={
-                  selectedImage.file_path?.startsWith('/') || selectedImage.file_path?.startsWith('http')
-                    ? selectedImage.file_path
-                    : api.file.getPreviewUrl(selectedImage.file_path)
-                }
-                alt={selectedImage.title || 'תמונה'}
-                className="max-h-[68vh] w-auto object-contain rounded-lg"
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-4 px-2">
-              <div>
-                <h3 className="text-lg font-bold text-[#e2c27a] font-serif">
-                  {selectedImage.title || 'תמונה מגלריית חיל המשא״ן'}
-                </h3>
-                {selectedImage.description && (
-                  <p className="text-xs text-slate-300 mt-1">{selectedImage.description}</p>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedImage(null);
-                  onNavigate?.('gallery');
-                }}
-                className="px-4 py-2 rounded-xl bg-[#c9a24a] hover:bg-[#b8902f] text-[#0F1C3C] font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
-              >
-                <span>לכל הגלריה</span>
-                <ArrowLeft className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Identical Gallery Lightbox Modal */}
+      <GalleryLightboxModal
+        image={selectedImage}
+        onClose={() => setSelectedImage(null)}
+        subjectTitle="גלריית הווי"
+      />
     </section>
   );
 };

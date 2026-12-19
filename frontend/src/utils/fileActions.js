@@ -1,28 +1,68 @@
 import { api } from '../api/axiosClient';
 
+function isUuidString(str) {
+  if (!str || typeof str !== 'string') return false;
+  const stem = str.split('.')[0].trim();
+  return (
+    /^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}$/.test(stem) ||
+    (stem.length === 32 && /^[0-9a-fA-F]{32}$/.test(stem))
+  );
+}
+
+function getFileExtension(filePath) {
+  if (!filePath || typeof filePath !== 'string') return '';
+  const rawFileName = filePath.split('/').pop() || '';
+  return rawFileName.includes('.') ? `.${rawFileName.split('.').pop().toLowerCase()}` : '';
+}
+
+/**
+ * החזרת שם הקובץ המוצג למשתמש: שם הקובץ המקורי שהועלה למערכת ולא ה-UUID
+ */
+export function getDocumentDisplayName(item) {
+  if (!item) return '';
+  if (item.original_filename && !isUuidString(item.original_filename)) {
+    return item.original_filename;
+  }
+  if (item.technical_title) {
+    const stripped = item.technical_title.replace(/^sec:[^|]*\|/, '').trim();
+    if (stripped && !isUuidString(stripped)) {
+      return stripped;
+    }
+  }
+  const ext = getFileExtension(item.file_path);
+  if (item.title) {
+    return ext && !item.title.toLowerCase().endsWith(ext.toLowerCase())
+      ? `${item.title}${ext}`
+      : item.title;
+  }
+  return ext ? `מסמך_משאנט${ext}` : 'מסמך_משאנט';
+}
+
 /**
  * הורדת מסמך בטוחה ללא פתיחת חלון קופץ חיצוני (ללא window.open)
- * אם קיים קובץ שהועלה ל-fileService (blob URL) או קישור HTTP חיצוני אמיתי נוריד דרכו,
- * ואחרת ניצור קובץ HTML מסודר להורדה ישירה מהמאגר.
+ * שם המסמך בהורדה הינו תמיד שם המסמך המקורי/כותרתו ולא מזהה ה-UUID של הקובץ.
  */
 export function triggerDocumentDownload(item, fallbackCategory = 'משא״נט') {
   if (!item) return;
 
   const filePath = item.file_path || '';
   const resolvedUrl = filePath ? api.file.getDownloadUrl(filePath) : '';
-  const safeBaseName = (item.technical_title || item.title || 'document')
-    .replace(/[^\u0590-\u05FFa-zA-Z0-9_-]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 60) || 'mashanet_document';
+  const dlName = getDocumentDisplayName(item);
+  const safeBaseName =
+    dlName
+      .replace(/\.[^/.]+$/, '')
+      .replace(/[^֐-׿a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 60) || 'mashanet_document';
 
   if (filePath) {
-    const rawFileName = filePath.split('/').pop();
-    const ext = rawFileName.includes('.') ? `.${rawFileName.split('.').pop()}` : '';
-    const dlName = item.technical_title || (item.title ? `${safeBaseName}${ext}` : rawFileName);
-    const downloadHref = resolvedUrl.includes('?') ? `${resolvedUrl}&download=1` : `${resolvedUrl}?download=1`;
+    const ext = getFileExtension(filePath);
+    const finalDownloadName = dlName.includes('.') ? dlName : `${dlName}${ext}`;
+    const sep = resolvedUrl.includes('?') ? '&' : '?';
+    const downloadHref = `${resolvedUrl}${sep}download=1&filename=${encodeURIComponent(finalDownloadName)}`;
     const link = document.createElement('a');
     link.href = downloadHref;
-    link.download = dlName;
+    link.download = finalDownloadName;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     document.body.appendChild(link);

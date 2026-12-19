@@ -10,18 +10,28 @@ import {
   FileText,
   ShieldCheck,
 } from 'lucide-react';
-import { triggerDocumentDownload } from '../../utils/fileActions';
+import { triggerDocumentDownload, getDocumentDisplayName } from '../../utils/fileActions';
 import { api } from '../../api/axiosClient';
 
 export const PdfPreviewModal = ({
   isOpen,
   onClose,
   item,
+  documentData,
+  title,
+  filePath: propFilePath,
   domainLabel = 'משא״נט',
+  domainName,
 }) => {
   const [zoom, setZoom] = useState(100);
   const [downloaded, setDownloaded] = useState(false);
   const iframeRef = React.useRef(null);
+
+  const effectiveItem = item || documentData || {
+    title: title || 'מסמך',
+    file_path: propFilePath || '',
+  };
+  const effectiveDomainLabel = domainLabel || domainName || 'משא״נט';
 
   const handlePrint = () => {
     if (isPdfFile && iframeRef.current) {
@@ -73,9 +83,9 @@ export const PdfPreviewModal = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen || !item) return null;
+  if (!isOpen || !effectiveItem) return null;
 
-  const filePath = item.file_path || '';
+  const filePath = effectiveItem.file_path || '';
   const previewUrl = filePath ? api.file.getPreviewUrl(filePath) : '';
   const fileExt = (filePath.split('.').pop() || '').toLowerCase();
   const isImageFile = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(fileExt);
@@ -84,18 +94,16 @@ export const PdfPreviewModal = ({
   const isPptFile = ['ppt', 'pptx'].includes(fileExt);
   const hasRealFile = Boolean(filePath);
 
-  const dateVal = item.document_date || item.version_date || item.created_at;
+  const dateVal = effectiveItem.document_date || effectiveItem.version_date || effectiveItem.created_at;
   const formattedDate = dateVal ? new Date(dateVal).toLocaleDateString('he-IL') : '2026';
-  const fileName =
-    filePath.split('/').pop() ||
-    `${(item.technical_title || 'document').toLowerCase()}.pdf`;
+  const fileName = getDocumentDisplayName(effectiveItem);
 
   const domainsText =
-    item.domains?.map((d) => d.title).join(' · ') || domainLabel || 'חיל משאבי האנוש';
-  const subjectsText = item.subjects?.map((s) => s.title).join(' · ') || 'כללי';
+    effectiveItem.domains?.map((d) => d.title).join(' · ') || effectiveDomainLabel || 'חיל משאבי האנוש';
+  const subjectsText = effectiveItem.subjects?.map((s) => s.title).join(' · ') || 'כללי';
 
   const handleDownload = () => {
-    triggerDocumentDownload(item, domainLabel);
+    triggerDocumentDownload(effectiveItem, effectiveDomainLabel);
     setDownloaded(true);
     setTimeout(() => setDownloaded(false), 2200);
   };
@@ -121,7 +129,7 @@ export const PdfPreviewModal = ({
             </div>
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-bold text-white truncate max-w-[240px] sm:max-w-md">
-                {item.title}
+                {effectiveItem.title}
               </div>
               <div className="text-[11px] text-slate-300 font-mono truncate" dir="ltr">
                 {fileName}

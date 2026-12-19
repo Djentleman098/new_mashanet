@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Check, Loader2, FileText, AlignLeft, Download, Link2 } from 'lucide-react';
 import { api } from '../api/axiosClient';
 import { PageHeroHeader } from '../components/common/PageHeroHeader';
+import { triggerDocumentDownload } from '../utils/fileActions';
 
 export const KoadPage = () => {
   const [letters, setLetters] = useState([]);
@@ -16,18 +17,23 @@ export const KoadPage = () => {
         const list = await api.crud.list('commander_message');
         if (!mounted) return;
         const rows = Array.isArray(list) ? list : [];
-        setLetters(rows);
+        const sorted = [...rows].sort((a, b) => {
+          const timeA = new Date(a.letter_date || a.created_at || 0).getTime();
+          const timeB = new Date(b.letter_date || b.created_at || 0).getTime();
+          return timeB - timeA;
+        });
+        setLetters(sorted);
 
         const params = new URLSearchParams(window.location.search);
         const urlId = params.get('id');
-        const target = urlId ? rows.find((r) => r.uuid === urlId) : null;
+        const target = urlId ? sorted.find((r) => r.uuid === urlId) : null;
         if (target) {
           setActiveLetterUuid(target.uuid);
           setTimeout(() => {
             document.getElementById('hlt-sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }, 200);
-        } else if (rows[0]?.uuid) {
-          setActiveLetterUuid(rows[0].uuid);
+        } else if (sorted[0]?.uuid) {
+          setActiveLetterUuid(sorted[0].uuid);
         }
       } finally {
         if (mounted) setLoading(false);
@@ -230,22 +236,16 @@ export const KoadPage = () => {
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
-                      window.print();
+                      if (selectedLetter) {
+                        triggerDocumentDownload(selectedLetter, 'דבר המפקד');
+                      }
                     }}
                     className="hlt-btn px-5 py-2.5 bg-[#0f1c3c] hover:bg-[#172a59] text-[#e2c27a] border border-[#c9a24a] font-semibold rounded-xl text-xs flex items-center gap-2 cursor-pointer transition-colors duration-150 shadow-sm"
                   >
-                    <svg viewBox="0 0 24 24" aria-hidden="true" className="w-4 h-4">
-                      <path
-                        d="M12 3v11m0 0-4.5-4.5M12 14l4.5-4.5M4 17v3h16v-3"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                    <span>הורדת האיגרת / הדפסה (PDF)</span>
+                    <Download className="w-4 h-4 text-[#e2c27a]" />
+                    <span>הורדת האיגרת</span>
                   </button>
                 </footer>
               </article>

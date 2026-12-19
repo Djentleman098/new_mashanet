@@ -21,6 +21,7 @@ export const SlimDocumentRow = ({
   domains = [],
   subjects = [],
   date,
+  dateDisplay,
   statusLabel,
   isDone = false,
   mode = 'document',
@@ -34,7 +35,7 @@ export const SlimDocumentRow = ({
   const [copiedLink, setCopiedLink] = useState(false);
 
   const targetPreviewObj = previewItem || item;
-  const formattedDate = date ? new Date(date).toLocaleDateString('he-IL') : null;
+  const formattedDate = dateDisplay || (date ? new Date(date).toLocaleDateString('he-IL') : null);
 
   const handleDownloadClick = () => {
     triggerDocumentDownload(targetPreviewObj, domainFallback);

@@ -65,13 +65,13 @@ SCREEN_MAP = {
     'asmachta': ['references', 'domains', 'subjects', 'reference_types', 'links'],
     'maarachot': ['system_versions', 'domains', 'subjects', 'documents', 'system_version_subject', 'system_version_document'],
     'bikoret': ['assessments', 'units', 'documents', 'categories'],
-    'tachkirim': ['assessments', 'units', 'documents', 'reviews'],
+    'tachkirim': ['assessments', 'units', 'documents', 'reviews', 'domains', 'subjects'],
     'hatmaa': ['documents', 'domains', 'subjects', 'document_types', 'categories', 'references'],
     'contact': ['contact'],
     'tacharut': ['assessments', 'units', 'league_scores'],
     'segal': ['segal_dashboards', 'documents', 'domains', 'subjects', 'document_types', 'categories'],
     'gallery': ['gallery_images', 'gallery_subjects'],
-    'moreshet': ['moreshet_articles', 'categories', 'subjects'],
+    'moreshet': ['moreshet_articles', 'moreshet_periods', 'moreshet_milestones', 'categories', 'subjects'],
 }
 
 # List of all tables in the database
@@ -82,6 +82,7 @@ TABLES = (
     'reference_domain', 'system_versions', 'system_version_subject', 'system_version_document',
     'units', 'assessments', 'reviews', 'league_scores',
     'segal_dashboards', 'gallery_subjects', 'gallery_images', 'moreshet_articles',
+    'moreshet_periods', 'moreshet_milestones',
     'usage_logs'
 )
 
@@ -96,6 +97,8 @@ ROLE_PERMISSIONS = {
         'documents_tachkirim',
         'reviews',
         'moreshet_articles',
+        'moreshet_periods',
+        'moreshet_milestones',
         'documents',
     ],
     'ענף תוב"ם': [
@@ -123,6 +126,8 @@ ROLE_PERMISSIONS = {
     'בה"ד 11': [
         'updates',
         'moreshet_articles',
+        'moreshet_periods',
+        'moreshet_milestones',
     ],
     'רמ"ד הו"ב': [
         'documents_tachkirim',

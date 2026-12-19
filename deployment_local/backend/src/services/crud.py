@@ -1,6 +1,11 @@
+import io
+import csv
+import zipfile
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta
 import re
 from uuid import UUID
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, UploadFile, File
 from src.db.database import get_db_connection
 from src.services.auth import verify_permission, current_username
 from src.config import TABLES
@@ -135,7 +140,7 @@ def prepare_write_payload(table_name: str, cols: set, payload: dict, username: s
     # Table-specific requirements and column syncing
     if real_table == 'documents':
         sec = payload.get('section_key') or DOCUMENT_VIRTUAL_TABLES.get(table_name) or 'torah'
-        orig_tt = payload.get('technical_title') or payload.get('file_path') or payload.get('title') or ''
+        orig_tt = payload.get('original_filename') or payload.get('technical_title') or payload.get('file_path') or payload.get('title') or ''
         if orig_tt.startswith('sec:'):
             _, _, orig_tt = orig_tt[4:].partition('|')
         clean['technical_title'] = f"sec:{sec}|{orig_tt}"
@@ -146,6 +151,26 @@ def prepare_write_payload(table_name: str, cols: set, payload: dict, username: s
             clean['document_date'] = clean['documnet_date']
         if 'username' in cols and not clean.get('username') and username:
             clean['username'] = username
+
+    if real_table == 'league_scores':
+        unit_id = payload.get('unit_uuid')
+        unit_code = payload.get('unit_code')
+        if (unit_id or unit_code) and (not clean.get('unit') or not clean.get('pkd')):
+            with get_db_connection() as conn:
+                q = 'select uuid, pkd, ugd, htv, unit, unit_code from units where deleted_at is null and '
+                if unit_id:
+                    row = conn.execute(q + 'uuid = ?', [unit_id]).fetchone()
+                else:
+                    row = conn.execute(q + 'trim(unit_code) = ?', [str(unit_code).strip()]).fetchone()
+                if row:
+                    if 'unit_uuid' in cols:
+                        clean['unit_uuid'] = row[0]
+                    clean['pkd'] = row[1] or ''
+                    clean['ugd'] = row[2] or ''
+                    clean['htv'] = row[3] or ''
+                    clean['unit'] = row[4] or ''
+                    if 'unit_code' in cols:
+                        clean['unit_code'] = row[5] or ''
 
     # Convert empty strings to None for UUID, date, and numeric columns to prevent DuckDB conversion error
     for k, v in list(clean.items()):
@@ -342,6 +367,8 @@ def db_fetch(table_name: str, filters: dict = None, conn=None):
     def _do_fetch(active_conn):
         cols = get_table_columns(active_conn, real_table, write=False)
         clean_filters = {k: v for k, v in filters.items() if k in cols and IDENTIFIER_RE.match(k)}
+        if filters and not clean_filters:
+            return []
         q = f'select * from "{real_table}" where deleted_at is null'
         params = []
         for k, v in clean_filters.items():
@@ -488,6 +515,194 @@ def sync_relation_records(table_name: str, payload: dict, request: Request):
     with get_db_connection() as conn:
         sync_junction(conn, real_table, parent_key, valid_parent_uuid, target_key, target_uuids or [])
     return {'status': 'synced'}
+
+
+def parse_excel_or_csv_rows(file_bytes: bytes, filename: str):
+    """
+    Parse tabular data from .xlsx or .csv/.tsv bytes.
+    Returns a list of rows: [[col1, col2, col3, ...], ...].
+    """
+    fn_lower = (filename or '').lower()
+    if fn_lower.endswith('.xlsx'):
+        rows = []
+        with zipfile.ZipFile(io.BytesIO(file_bytes)) as z:
+            shared_strings = []
+            if 'xl/sharedStrings.xml' in z.namelist():
+                tree = ET.fromstring(z.read('xl/sharedStrings.xml'))
+                for si in tree:
+                    text_parts = [t.text or '' for t in si.iter() if t.tag.endswith('}t') or t.tag == 't']
+                    shared_strings.append(''.join(text_parts))
+
+            sheet_name = 'xl/worksheets/sheet1.xml'
+            if sheet_name not in z.namelist():
+                sheet_candidates = [n for n in z.namelist() if n.startswith('xl/worksheets/sheet') and n.endswith('.xml')]
+                if sheet_candidates:
+                    sheet_name = sheet_candidates[0]
+
+            if sheet_name in z.namelist():
+                tree = ET.fromstring(z.read(sheet_name))
+                for row_elem in tree.iter():
+                    if row_elem.tag.endswith('}row') or row_elem.tag == 'row':
+                        row_cells = []
+                        for cell in row_elem:
+                            if cell.tag.endswith('}c') or cell.tag == 'c':
+                                cell_type = cell.attrib.get('t', '')
+                                val = ''
+                                v_elem = None
+                                for child in cell:
+                                    if child.tag.endswith('}v') or child.tag == 'v':
+                                        v_elem = child
+                                        break
+                                    elif child.tag.endswith('}is') or child.tag == 'is':
+                                        t_elems = [t.text or '' for t in child.iter() if t.tag.endswith('}t') or t.tag == 't']
+                                        val = ''.join(t_elems)
+
+                                if v_elem is not None:
+                                    raw_v = v_elem.text or ''
+                                    if cell_type == 's':
+                                        try:
+                                            idx = int(raw_v)
+                                            val = shared_strings[idx] if idx < len(shared_strings) else raw_v
+                                        except (ValueError, IndexError):
+                                            val = raw_v
+                                    else:
+                                        val = raw_v
+                                row_cells.append(val)
+                        if any(c.strip() for c in row_cells if isinstance(c, str)):
+                            rows.append(row_cells)
+        return rows
+    else:
+        for enc in ('utf-8-sig', 'utf-8', 'windows-1255', 'iso-8859-8', 'latin1'):
+            try:
+                text = file_bytes.decode(enc)
+                first_line = text.splitlines()[0] if text.splitlines() else ''
+                delimiter = '\t' if '\t' in first_line else ','
+                reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+                return [row for row in reader if any(cell.strip() for cell in row)]
+            except UnicodeDecodeError:
+                continue
+        return []
+
+
+def parse_score_date(raw_date):
+    """Normalize various date formats into YYYY-MM-DD."""
+    if not raw_date:
+        return datetime.now().strftime('%Y-%m-%d')
+    try:
+        f = float(raw_date)
+        if f > 1000:
+            dt = datetime(1899, 12, 30) + timedelta(days=f)
+            return dt.strftime('%Y-%m-%d')
+    except (ValueError, OverflowError):
+        pass
+
+    s = str(raw_date).strip().split('T')[0].split(' ')[0]
+    for sep in ('/', '.', '-'):
+        if sep in s:
+            parts = s.split(sep)
+            if len(parts) == 3:
+                if len(parts[0]) == 4:
+                    return f"{parts[0]}-{parts[1].zfill(2)}-{parts[2].zfill(2)}"
+                elif len(parts[2]) == 4:
+                    return f"{parts[2]}-{parts[1].zfill(2)}-{parts[0].zfill(2)}"
+                elif len(parts[2]) == 2:
+                    return f"20{parts[2]}-{parts[1].zfill(2)}-{parts[0].zfill(2)}"
+    return s
+
+
+@router.post('/league_scores/import_excel')
+async def import_league_scores_excel(
+    request: Request,
+    file: UploadFile = File(...)
+):
+    """
+    מנגנון ייבוא ציוני ליגת המשא"ן מקובץ אקסל או CSV.
+    עמודה 1: קוד יחידה
+    עמודה 2: תאריך
+    עמודה 3: ציון
+    ההזנה מצליחה אך ורק עבור קודי יחידה הקיימים בטבלת מנהלן שיוך ארגוני (units).
+    """
+    user = current_username(request)
+    verify_permission(user, 'post', 'league_scores')
+
+    content = await file.read()
+    rows = parse_excel_or_csv_rows(content, file.filename or '')
+    if not rows:
+        raise HTTPException(400, 'הקובץ ריק או שאינו בפורמט נתמך (.xlsx, .csv)')
+
+    inserted = 0
+    errors = []
+
+    with get_db_connection() as conn:
+        all_units = conn.execute(
+            'select uuid, pkd, ugd, htv, unit, trim(unit_code) from units where deleted_at is null'
+        ).fetchall()
+        units_by_code = {}
+        for u in all_units:
+            code = u[5]
+            if code:
+                units_by_code[str(code).strip()] = u
+
+        for row_idx, row in enumerate(rows, start=1):
+            if len(row) < 3:
+                continue
+            raw_code = str(row[0]).strip()
+            if raw_code.endswith('.0'):
+                raw_code = raw_code[:-2]
+
+            if row_idx == 1 and (
+                'קוד' in raw_code or 'code' in raw_code.lower() or 'יחידה' in raw_code
+            ):
+                continue
+
+            if not raw_code:
+                continue
+
+            raw_date = row[1]
+            raw_score = row[2]
+
+            try:
+                score_val = float(str(raw_score).strip())
+            except ValueError:
+                if row_idx == 1:
+                    continue
+                errors.append(f"שורה {row_idx}: ציון לא תקין '{raw_score}'")
+                continue
+
+            matched_unit = units_by_code.get(raw_code)
+            if not matched_unit:
+                errors.append(f"שורה {row_idx}: קוד יחידה '{raw_code}' אינו קיים בטבלת שיוך ארגוני")
+                continue
+
+            date_str = parse_score_date(raw_date)
+
+            conn.execute(
+                '''
+                insert into league_scores (
+                    uuid, created_at, updated_at, pkd, ugd, htv, unit, score_date, score, unit_code, unit_uuid
+                ) values (
+                    gen_random_uuid(), current_timestamp, current_timestamp, ?, ?, ?, ?, ?::timestamp, ?, ?, ?
+                )
+                ''',
+                [
+                    matched_unit[1] or '',
+                    matched_unit[2] or '',
+                    matched_unit[3] or '',
+                    matched_unit[4] or '',
+                    f"{date_str} 08:00:00",
+                    score_val,
+                    raw_code,
+                    matched_unit[0],
+                ]
+            )
+            inserted += 1
+
+    return {
+        'status': 'ok',
+        'inserted': inserted,
+        'failed': len(errors),
+        'errors': errors
+    }
 
 
 @router.post('/{table_name}')

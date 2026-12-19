@@ -1,5 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Award, ShieldCheck, AlertTriangle, FileCheck2, Loader2, Download, FileText } from 'lucide-react';
+import {
+  Award,
+  ShieldCheck,
+  AlertTriangle,
+  FileCheck2,
+  Loader2,
+  Download,
+  FileText,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+} from 'lucide-react';
 import { api } from '../../api/axiosClient';
 import { triggerDocumentDownload } from '../../utils/fileActions';
 
@@ -33,6 +44,7 @@ export const AcaInspectionBoard = () => {
   const [loading, setLoading] = useState(true);
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [selectedCommand, setSelectedCommand] = useState('all');
+  const [sortConfig, setSortConfig] = useState(null); // { key, direction: 'asc' | 'desc' }
 
   useEffect(() => {
     let mounted = true;
@@ -88,6 +100,49 @@ export const AcaInspectionBoard = () => {
       return true;
     });
   }, [inspections, selectedStatus, selectedCommand]);
+
+  const handleSortToggle = (key) => {
+    setSortConfig((prev) => {
+      if (!prev || prev.key !== key) return { key, direction: 'asc' };
+      if (prev.direction === 'asc') return { key, direction: 'desc' };
+      return null;
+    });
+  };
+
+  const sortedInspections = useMemo(() => {
+    if (!sortConfig) return filteredInspections;
+    const { key, direction } = sortConfig;
+    const dir = direction === 'asc' ? 1 : -1;
+
+    return [...filteredInspections].sort((a, b) => {
+      let va = '';
+      let vb = '';
+
+      if (key === 'status') {
+        va = a.status || '';
+        vb = b.status || '';
+      } else if (key === 'unit') {
+        va = a.unitName || a.unit?.unit || a.title || '';
+        vb = b.unitName || b.unit?.unit || b.title || '';
+      } else if (key === 'hierarchy') {
+        va = a.hierarchy || a.unit?.pkd || '';
+        vb = b.hierarchy || b.unit?.pkd || '';
+      } else if (key === 'findings') {
+        va = a.findings || a.description || '';
+        vb = b.findings || b.description || '';
+      } else if (key === 'date') {
+        const msA = new Date(a.assessment_date || a.date || a.created_at || 0).getTime();
+        const msB = new Date(b.assessment_date || b.date || b.created_at || 0).getTime();
+        return (msA - msB) * dir;
+      } else if (key === 'score') {
+        const scA = a.score != null ? Number(a.score) : -1;
+        const scB = b.score != null ? Number(b.score) : -1;
+        return (scA - scB) * dir;
+      }
+
+      return String(va).localeCompare(String(vb), 'he', { numeric: true }) * dir;
+    });
+  }, [filteredInspections, sortConfig]);
 
   if (loading) {
     return (
@@ -194,20 +249,93 @@ export const AcaInspectionBoard = () => {
 
       {/* Slim Compact Table fitted to 100% width with zero horizontal scrolling */}
       <div className="w-full">
-        {filteredInspections.length > 0 ? (
+        {sortedInspections.length > 0 ? (
           <table className="aca-table w-full table-fixed text-right text-xs border-collapse">
             <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500 font-bold">
               <tr>
-                <th className="py-2 px-3 w-[112px]">סיווג</th>
-                <th className="py-2 px-3 w-[20%]">יחידה</th>
-                <th className="py-2 px-3 hidden lg:table-cell w-[18%]">שיוך פיקודי</th>
-                <th className="py-2 px-3 hidden sm:table-cell">ממצאים עיקריים</th>
-                <th className="py-2 px-3 hidden md:table-cell w-[90px]">תאריך</th>
+                <th
+                  onClick={() => handleSortToggle('status')}
+                  className="py-2 px-3 w-[112px] select-none cursor-pointer hover:bg-slate-100 transition-colors"
+                >
+                  <div className="inline-flex items-center gap-1">
+                    <span>סיווג</span>
+                    {sortConfig?.key === 'status' ? (
+                      sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-[#c9a24a]" /> : <ArrowDown className="w-3 h-3 text-[#c9a24a]" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300 opacity-60" />
+                    )}
+                  </div>
+                </th>
+                <th
+                  onClick={() => handleSortToggle('unit')}
+                  className="py-2 px-3 w-[18%] select-none cursor-pointer hover:bg-slate-100 transition-colors"
+                >
+                  <div className="inline-flex items-center gap-1">
+                    <span>יחידה</span>
+                    {sortConfig?.key === 'unit' ? (
+                      sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-[#c9a24a]" /> : <ArrowDown className="w-3 h-3 text-[#c9a24a]" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300 opacity-60" />
+                    )}
+                  </div>
+                </th>
+                <th
+                  onClick={() => handleSortToggle('hierarchy')}
+                  className="py-2 px-3 hidden lg:table-cell w-[16%] select-none cursor-pointer hover:bg-slate-100 transition-colors"
+                >
+                  <div className="inline-flex items-center gap-1">
+                    <span>שיוך פיקודי</span>
+                    {sortConfig?.key === 'hierarchy' ? (
+                      sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-[#c9a24a]" /> : <ArrowDown className="w-3 h-3 text-[#c9a24a]" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300 opacity-60" />
+                    )}
+                  </div>
+                </th>
+                <th
+                  onClick={() => handleSortToggle('findings')}
+                  className="py-2 px-3 hidden sm:table-cell select-none cursor-pointer hover:bg-slate-100 transition-colors"
+                >
+                  <div className="inline-flex items-center gap-1">
+                    <span>ממצאים עיקריים</span>
+                    {sortConfig?.key === 'findings' ? (
+                      sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-[#c9a24a]" /> : <ArrowDown className="w-3 h-3 text-[#c9a24a]" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300 opacity-60" />
+                    )}
+                  </div>
+                </th>
+                <th
+                  onClick={() => handleSortToggle('score')}
+                  className="py-2 px-3 w-[75px] text-center select-none cursor-pointer hover:bg-slate-100 transition-colors"
+                >
+                  <div className="inline-flex items-center justify-center gap-1 w-full">
+                    <span>ציון</span>
+                    {sortConfig?.key === 'score' ? (
+                      sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-[#c9a24a]" /> : <ArrowDown className="w-3 h-3 text-[#c9a24a]" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300 opacity-60" />
+                    )}
+                  </div>
+                </th>
+                <th
+                  onClick={() => handleSortToggle('date')}
+                  className="py-2 px-3 hidden md:table-cell w-[90px] select-none cursor-pointer hover:bg-slate-100 transition-colors"
+                >
+                  <div className="inline-flex items-center gap-1">
+                    <span>תאריך</span>
+                    {sortConfig?.key === 'date' ? (
+                      sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-[#c9a24a]" /> : <ArrowDown className="w-3 h-3 text-[#c9a24a]" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300 opacity-60" />
+                    )}
+                  </div>
+                </th>
                 <th className="py-2 px-3 w-[84px] text-center">קובץ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredInspections.map((item) => {
+              {sortedInspections.map((item) => {
                 const cfg = STATUS_CONFIG[item.status] || STATUS_CONFIG['ביקורת תקינה'];
                 const Icon = cfg.icon;
                 const rawDate = item.assessment_date || item.date || item.created_at;
@@ -235,6 +363,14 @@ export const AcaInspectionBoard = () => {
                     : typeof item.description === 'string' && item.description
                     ? item.description
                     : '-';
+                const scoreDisplay =
+                  item.score != null ? (
+                    <span className="font-mono tabular-nums font-bold text-[#0f1c3c]">
+                      {Number(item.score).toFixed(1)}
+                    </span>
+                  ) : (
+                    <span className="text-slate-300">-</span>
+                  );
 
                 return (
                   <tr key={item.uuid} className="hover:bg-[#fbfaf6]/80 transition-colors">
@@ -261,6 +397,9 @@ export const AcaInspectionBoard = () => {
                       <div className="truncate" title={findingsDisplay}>
                         {findingsDisplay}
                       </div>
+                    </td>
+                    <td className="py-2 px-3 text-center align-middle">
+                      {scoreDisplay}
                     </td>
                     <td className="py-2 px-3 font-mono tabular-nums text-slate-500 align-middle hidden md:table-cell whitespace-nowrap">
                       {dateDisplay}

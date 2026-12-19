@@ -99,6 +99,8 @@ const TIMELINE_MILESTONES = [
 
 export const NewspaperFrontPage = () => {
   const [dbArticles, setDbArticles] = useState([]);
+  const [dbPeriods, setDbPeriods] = useState([]);
+  const [dbMilestones, setDbMilestones] = useState([]);
   const [selectedPeriod, setSelectedPeriod] = useState('all');
   const [selectedArticle, setSelectedArticle] = useState(null);
 
@@ -107,10 +109,23 @@ export const NewspaperFrontPage = () => {
     (async () => {
       try {
         const res = await api.loader.loadScreen('screen_moreshet');
-        if (mounted && res.data?.articles && res.data.articles.length > 0) {
+        if (!mounted) return;
+
+        if (res.data?.periods && res.data.periods.length > 0) {
+          const sortedP = [...res.data.periods].sort((a, b) => (Number(a.order_) || 0) - (Number(b.order_) || 0));
+          setDbPeriods(sortedP);
+        }
+
+        if (res.data?.milestones && res.data.milestones.length > 0) {
+          const sortedM = [...res.data.milestones].sort((a, b) => (Number(a.order_) || 0) - (Number(b.order_) || 0));
+          setDbMilestones(sortedM);
+        }
+
+        if (res.data?.articles && res.data.articles.length > 0) {
           const mapped = res.data.articles.map((a, idx) => ({
             id: a.uuid || `db_art_${idx}`,
-            isLead: idx === 0,
+            isLead: a.article_type === 'main' || idx === 0,
+            articleType: a.article_type || 'standard',
             period: a.period || 'iron_swords',
             periodLabel: a.period_label || 'מורשת',
             date: a.date || '2026',
@@ -127,7 +142,7 @@ export const NewspaperFrontPage = () => {
           setDbArticles(mapped);
         }
       } catch (e) {
-        // Fallback to HISTORICAL_ARTICLES
+        // Fallback to defaults
       }
     })();
     return () => {
@@ -160,7 +175,7 @@ export const NewspaperFrontPage = () => {
     setTimeout(() => setCopiedArticleId(null), 2200);
   };
 
-  const periods = [
+  const DEFAULT_PERIODS = [
     { id: 'all', label: 'המהדורה המלאה' },
     { id: 'iron_swords', label: 'חרבות ברזל (2023–2026)' },
     { id: 'transformation', label: 'עידן המחשוב (1985–2020)' },
@@ -168,13 +183,34 @@ export const NewspaperFrontPage = () => {
     { id: 'foundation', label: 'הקמת החיל (1948)' },
   ];
 
+  const periods = useMemo(() => {
+    if (dbPeriods.length === 0) return DEFAULT_PERIODS;
+    return [
+      { id: 'all', label: 'המהדורה המלאה' },
+      ...dbPeriods.map((p) => ({
+        id: p.period_key || p.uuid,
+        label: p.title,
+      })),
+    ];
+  }, [dbPeriods]);
+
+  const milestonesToDisplay = useMemo(() => {
+    if (dbMilestones.length === 0) return TIMELINE_MILESTONES;
+    return dbMilestones.map((m) => ({ year: m.year, event: m.event }));
+  }, [dbMilestones]);
+
   const filteredArticles = articlesToDisplay.filter((art) => {
     return selectedPeriod === 'all' || art.period === selectedPeriod;
   });
 
-  const leadStory = filteredArticles[0] || null;
-  const secondaryRight = filteredArticles[1] || null;
-  const sideDispatches = filteredArticles.slice(2);
+  const mainArticles = filteredArticles.filter((a) => a.articleType !== 'dispatch');
+  const dispatchArticles = filteredArticles.filter((a) => a.articleType === 'dispatch');
+
+  const leadStory = mainArticles[0] || filteredArticles[0] || null;
+  const secondaryRight = mainArticles[1] || (mainArticles.length === 0 && filteredArticles[1]) || null;
+  const sideDispatches = dispatchArticles.length > 0
+    ? dispatchArticles
+    : (mainArticles.length > 2 ? mainArticles.slice(2) : filteredArticles.slice(2));
 
   return (
     <div className="max-w-[1540px] mx-auto px-2 sm:px-6 py-4" dir="rtl">
@@ -296,18 +332,20 @@ export const NewspaperFrontPage = () => {
                 {/* Lead Photo */}
                 {leadStory.image && (
                   <figure className="space-y-1.5">
-                    <div className="w-full aspect-[16/9] bg-stone-200 border border-stone-400 overflow-hidden">
+                    <div className="w-full bg-stone-100 border border-stone-400 overflow-hidden rounded-sm flex items-center justify-center p-1.5">
                       <img
                         src={leadStory.image}
                         alt={leadStory.title}
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover grayscale contrast-115 hover:grayscale-0 transition-all duration-500 cursor-pointer"
+                        className="w-full h-auto max-h-[480px] object-contain grayscale contrast-110 hover:grayscale-0 transition-all duration-300 cursor-pointer"
                         onClick={() => setSelectedArticle(leadStory)}
                       />
                     </div>
-                    <figcaption className="text-xs font-serif text-stone-600">
-                      {leadStory.imageCaption}
-                    </figcaption>
+                    {leadStory.imageCaption && (
+                      <figcaption className="text-xs font-serif text-stone-600">
+                        {leadStory.imageCaption}
+                      </figcaption>
+                    )}
                   </figure>
                 )}
 
@@ -337,18 +375,20 @@ export const NewspaperFrontPage = () => {
                     <div className="md:col-span-5">
                       {secondaryRight.image ? (
                         <figure className="space-y-1">
-                          <div className="w-full aspect-[4/3] bg-stone-200 border border-stone-400 overflow-hidden">
+                          <div className="w-full bg-stone-100 border border-stone-400 overflow-hidden rounded-sm flex items-center justify-center p-1.5">
                             <img
                               src={secondaryRight.image}
                               alt={secondaryRight.title}
                               referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover grayscale contrast-110 cursor-pointer"
+                              className="w-full h-auto max-h-[360px] object-contain grayscale contrast-110 cursor-pointer"
                               onClick={() => setSelectedArticle(secondaryRight)}
                             />
                           </div>
-                          <figcaption className="text-[11px] font-serif italic text-stone-600">
-                            {secondaryRight.imageCaption}
-                          </figcaption>
+                          {secondaryRight.imageCaption && (
+                            <figcaption className="text-[11px] font-serif italic text-stone-600">
+                              {secondaryRight.imageCaption}
+                            </figcaption>
+                          )}
                         </figure>
                       ) : null}
                     </div>
@@ -378,21 +418,8 @@ export const NewspaperFrontPage = () => {
               </div>
             )}
 
-            {/* SIDE COLUMN (4 of 12 cols - Dispatches, Quote & Timeline) */}
+            {/* SIDE COLUMN (4 of 12 cols - Dispatches & Timeline, Quote removed) */}
             <aside className="lg:col-span-4 lg:pe-7 space-y-6">
-              {/* Editorial Boxed Quote (No thick left bar! Top & bottom double rules) */}
-              <div className="py-4 border-y-2 border-stone-900 bg-[#EFEBE2] px-4 text-center">
-                <span className="text-[11px] font-semibold text-stone-600 block mb-1.5">
-                  ציטוט הגיליון
-                </span>
-                <blockquote className="text-base sm:text-lg font-serif font-semibold text-stone-900 leading-relaxed">
-                  ״עוצמתו של צה״ל היא באדם, ועוצמתו של חיל המשא״ן היא ביכולת לראות כל אדם גם בסערת הקרב.״
-                </blockquote>
-                <cite className="block not-italic text-xs font-medium text-stone-600 mt-2">
-                  מתוך קודקס הערכים והמורשת החילי
-                </cite>
-              </div>
-
               {/* Briefs Column */}
               <div>
                 <h3 className="text-sm font-bold font-serif text-stone-950 pb-2 border-b-2 border-stone-900 mb-3">
@@ -417,6 +444,11 @@ export const NewspaperFrontPage = () => {
                       </p>
                     </div>
                   ))}
+                  {sideDispatches.length === 0 && (
+                    <div className="py-6 text-center text-xs text-stone-400 font-serif">
+                      אין מבזקים להצגה במדור זה.
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -426,8 +458,8 @@ export const NewspaperFrontPage = () => {
                   כרוניקה: ציוני דרך בתולדות החיל
                 </h3>
                 <ol className="space-y-2.5 text-xs border-t border-stone-300 pt-2.5">
-                  {TIMELINE_MILESTONES.map((m) => (
-                    <li key={m.year} className="flex items-baseline gap-2.5 pb-2 border-b border-stone-200 last:border-none">
+                  {milestonesToDisplay.map((m, idx) => (
+                    <li key={m.year + idx} className="flex items-baseline gap-2.5 pb-2 border-b border-stone-200 last:border-none">
                       <span className="font-mono tabular-nums font-bold text-stone-900 shrink-0">
                         {m.year}
                       </span>
@@ -505,15 +537,19 @@ export const NewspaperFrontPage = () => {
 
             {selectedArticle.image && (
               <figure className="mb-5">
-                <img
-                  src={selectedArticle.image}
-                  alt={selectedArticle.title}
-                  referrerPolicy="no-referrer"
-                  className="w-full max-h-64 object-cover border border-stone-400 grayscale contrast-110"
-                />
-                <figcaption className="text-xs font-serif text-stone-600 mt-1.5">
-                  {selectedArticle.imageCaption}
-                </figcaption>
+                <div className="w-full bg-stone-100 border border-stone-400 overflow-hidden rounded-sm flex items-center justify-center p-2">
+                  <img
+                    src={selectedArticle.image}
+                    alt={selectedArticle.title}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-auto max-h-[500px] object-contain grayscale contrast-110"
+                  />
+                </div>
+                {selectedArticle.imageCaption && (
+                  <figcaption className="text-xs font-serif text-stone-600 mt-1.5">
+                    {selectedArticle.imageCaption}
+                  </figcaption>
+                )}
               </figure>
             )}
 

@@ -21,7 +21,6 @@ export const IncidentsPanel = ({
   const [selectedRefType, setSelectedRefType] = useState('all');
   const [selectedDomain, setSelectedDomain] = useState('all');
   const [selectedSubject, setSelectedSubject] = useState('all');
-  const [selectedStatus, setSelectedStatus] = useState('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
@@ -56,7 +55,6 @@ export const IncidentsPanel = ({
     setSelectedRefType('all');
     setSelectedDomain('all');
     setSelectedSubject('all');
-    setSelectedStatus('all');
     setFromDate('');
     setToDate('');
     onClearSearch?.();
@@ -81,14 +79,6 @@ export const IncidentsPanel = ({
 
     if (selectedSubject !== 'all' && !item.subject_uuids?.includes(selectedSubject)) {
       return false;
-    }
-
-    if (selectedStatus !== 'all') {
-      const isDone =
-        item.status === 'הסתיים' ||
-        (item.end_date && new Date(item.end_date).getTime() < Date.now());
-      if (selectedStatus === 'done' && !isDone) return false;
-      if (selectedStatus === 'active' && isDone) return false;
     }
 
     if (fromDate || toDate) {
@@ -123,7 +113,6 @@ export const IncidentsPanel = ({
     selectedRefType !== 'all' ||
     selectedDomain !== 'all' ||
     selectedSubject !== 'all' ||
-    selectedStatus !== 'all' ||
     Boolean(fromDate) ||
     Boolean(toDate) ||
     Boolean(searchTerm);
@@ -133,11 +122,24 @@ export const IncidentsPanel = ({
     return `${window.location.origin}${window.location.pathname}?view=maarachot&tab=incidents&incident=${uuid}`;
   };
 
+  const formatDateTimeDisplay = (val) => {
+    if (!val) return null;
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleString('he-IL', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
   return (
     <div className="space-y-4" dir="rtl">
-      {/* Filter Bar: סוגי אסמכתא, עולמות תוכן, תחומים, סטאטוסים וטווח תאריכים */}
+      {/* Filter Bar: סוגי אסמכתא, עולמות תוכן, תחומים וטווח תאריכים */}
       <div className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
           <select
             value={selectedRefType}
             onChange={(e) => setSelectedRefType(e.target.value)}
@@ -178,17 +180,6 @@ export const IncidentsPanel = ({
                 {s.title}
               </option>
             ))}
-          </select>
-
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            aria-label="סינון לפי סטאטוס"
-            className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#0f1c3c] outline-none cursor-pointer"
-          >
-            <option value="all">כל הסטטוסים</option>
-            <option value="active">תקלה / השבתה פעילה</option>
-            <option value="done">טופלה והסתיימה</option>
           </select>
         </div>
 
@@ -247,8 +238,13 @@ export const IncidentsPanel = ({
       ) : filteredItems.length > 0 ? (
         <div className="space-y-2.5">
           {filteredItems.map((item) => {
-            const isDone = item.status === 'הסתיים';
+            const isDone = Boolean(item.end_date);
             const itemType = item.reference_type_title || item.type || 'תקלה';
+            const startFormatted = formatDateTimeDisplay(item.start_date);
+            const endFormatted = formatDateTimeDisplay(item.end_date);
+            const dateDisplay = startFormatted
+              ? `מועד התחלה: ${startFormatted} | מועד סיום: ${endFormatted || 'פעילה (טרם הסתיימה)'}`
+              : null;
 
             return (
               <SlimDocumentRow
@@ -261,6 +257,7 @@ export const IncidentsPanel = ({
                 domains={item.domains}
                 subjects={item.subjects}
                 date={item.start_date}
+                dateDisplay={dateDisplay}
                 statusLabel={isDone ? 'טופלה' : 'פעילה'}
                 isDone={isDone}
                 mode="incident"

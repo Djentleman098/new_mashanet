@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+משא"נט — כלי תקשורת ושאילתות ישירות מול מסד הנתונים (DuckDB)
+Mashanet Database Interactive CLI & Management Tool
+"""
+
+import os
+import sys
+import argparse
+from pathlib import Path
+
+try:
+    import duckdb
+except ImportError:
+    print("שגיאה: ספריית duckdb אינה מותקנת בסביבת הפייתון הנוכחית.")
+    print("נא להפעיל באמצעות ה-Virtual Environment של המערכת:")
+    print("  backend\\venv\\Scripts\\python.exe db_tool.py")
+    sys.exit(1)
+
+
+def find_default_db_path():
+    """איתור אוטומטי של קובץ מסד הנתונים במיקומים סטנדרטיים."""
+    env_path = os.getenv("DB_PATH", "").strip()
+    if env_path and Path(env_path).is_file():
+        return Path(env_path).resolve()
+
+    script_dir = Path(__file__).resolve().parent
+    candidates = [
+        script_dir.parent / "db" / "mashanet.duckdb",
+        script_dir / "db" / "mashanet.duckdb",
+        script_dir.parent / "deployment_local" / "db" / "mashanet.duckdb",
+        Path.cwd() / "db" / "mashanet.duckdb",
+        Path.cwd() / "deployment_local" / "db" / "mashanet.duckdb",
+    ]
+
+    for cand in candidates:
+        if cand.is_file():
+            return cand.resolve()
+
+    return (script_dir.parent / "db" / "mashanet.duckdb").resolve()
+
+
+def format_table(headers, rows):
+    """עיצוב תוצאות בטבלת טקסט קריאה ומסודרת."""
+    if not headers:
+        return "(אין עמודות להצגה)"
+    if not rows:
+        return "(0 שורות הוחזרו)"
+
+    str_rows = [[str(val if val is not None else "NULL") for val in row] for row in rows]
+    col_widths = [len(str(h)) for h in headers]
+    for row in str_rows:
+        for idx, cell in enumerate(row):
+            col_widths[idx] = max(col_widths[idx], len(cell))
+
+    col_widths = [min(w, 60) for w in col_widths]
+    header_line = " | ".join(h.ljust(col_widths[i]) for i, h in enumerate(headers))
+    separator = "-+-".join("-" * col_widths[i] for i in range(len(headers)))
+
+    lines = [header_line, separator]
+    for row in str_rows:
+        line = " | ".join(cell.ljust(col_widths[i])[:col_widths[i]] for i, cell in enumerate(row))
+        lines.append(line)
+
+    return "\n".join(lines)
+
+
+def execute_query(sql_query, db_path=None, read_only=False):
+    """הרצת שאילתת SQL בודדת מול מסד הנתונים."""
+    path = Path(db_path) if db_path else find_default_db_path()
+    if not path.parent.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+    conn = duckdb.connect(str(path), read_only=read_only)
+    try:
+        cursor = conn.execute(sql_query)
+        description = cursor.description
+        if description:
+            headers = [d[0] for d in description]
+            rows = cursor.fetchall()
+            return headers, rows, len(rows)
+        else:
+            return None, None, 0
+    finally:
+        conn.close()
+
+
+def interactive_repl(db_path=None):
+    """מסך REPL אינטראקטיבי להקלדת פקודות ושאילתות SQL בזמן אמת."""
+    path = Path(db_path) if db_path else find_default_db_path()
+    print("=" * 70)
+    print('משא"נט — כלי תקשורת וניהול ישיר מול מסד הנתונים (DuckDB CLI)')
+    print(f"קובץ מסד נתונים מחובר: {path}")
+    print("פקודות מיוחדות: .tables | .schema [טבלה] | .count | .help | exit / quit")
+    print("לסיום שאילתה הקלד נקודה-פסיק ';' בסוף השורה או לחץ אנטר פעמיים.")
+    print("=" * 70)
+
+    buffer = []
+    while True:
+        try:
+            prompt = "mashanet-db> " if not buffer else "          ...> "
+            line = input(prompt)
+        except (EOFError, KeyboardInterrupt):
+            print("\nלהתראות.")
+            break
+
+        stripped = line.strip()
+
+        if stripped.lower() in ("exit", "quit", "q", ".exit", ".quit"):
+            print("להתראות.")
+            break
+
+        if not buffer and stripped == ".help":
+            print("\nעזרה:")
+            print("  .tables             — הצגת רשימת כל הטבלאות במסד הנתונים")
+            print("  .schema [טבלה]      — הצגת מבנה העמודות והטיפוסים של טבלה מסוימת")
+            print("  .count              — הצגת כמות רשומות בכל הטבלאות")
+            print("  exit / quit         — יציאה מהכלי\n")
+            continue
+
+        if not buffer and stripped == ".tables":
+            try:
+                h, rows, _ = execute_query(
+                    "SELECT table_name FROM information_schema.tables WHERE table_schema='main' ORDER BY table_name;",
+                    path,
+                )
+                print("\nטבלאות במסד הנתונים:")
+                for r in rows:
+                    print(f"  - {r[0]}")
+                print()
+            except Exception as e:
+                print(f"שגיאה בהצגת טבלאות: {e}")
+            continue
+
+        if not buffer and stripped.startswith(".schema"):
+            parts = stripped.split(maxsplit=1)
+            if len(parts) > 1:
+                tbl = parts[1].strip('"\';')
+                try:
+                    h, rows, _ = execute_query(f'DESCRIBE "{tbl}";', path)
+                    print(f"\nמבנה טבלה '{tbl}':")
+                    print(format_table(h, rows))
+                    print()
+                except Exception as e:
+                    print(f"שגיאה בהצגת סכמה עבור {tbl}: {e}")
+            else:
+                print("נא לציין שם טבלה: .schema <table_name>")
+            continue
+
+        if not buffer and stripped == ".count":
+            try:
+                h, tables, _ = execute_query(
+                    "SELECT table_name FROM information_schema.tables WHERE table_schema='main' ORDER BY table_name;",
+                    path,
+                )
+                print("\nכמות רשומות לפי טבלה:")
+                for t in tables:
+                    tbl = t[0]
+                    try:
+                        _, count_rows, _ = execute_query(
+                            f'SELECT count(*) FROM "{tbl}" WHERE deleted_at IS NULL;', path
+                        )
+                        cnt = count_rows[0][0]
+                    except Exception:
+                        try:
+                            _, count_rows, _ = execute_query(f'SELECT count(*) FROM "{tbl}";', path)
+                            cnt = count_rows[0][0]
+                        except Exception:
+                            cnt = "שגיאה"
+                    print(f"  {tbl.ljust(26)}: {cnt}")
+                print()
+            except Exception as e:
+                print(f"שגיאה: {e}")
+            continue
+
+        if not stripped and not buffer:
+            continue
+
+        buffer.append(line)
+        full_sql = "\n".join(buffer).strip()
+
+        if full_sql.endswith(";") or (not stripped and buffer):
+            if full_sql.endswith(";"):
+                full_sql = full_sql[:-1].strip()
+
+            buffer = []
+            if not full_sql:
+                continue
+
+            try:
+                headers, rows, count = execute_query(full_sql, path)
+                if headers is not None:
+                    print("\n" + format_table(headers, rows))
+                    print(f"({count} שורות הוחזרו)\n")
+                else:
+                    print("הפקודה בוצעה בהצלחה (ללא תוצאות להצגה).\n")
+            except Exception as err:
+                print(f"\nשגיאת SQL: {err}\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description='משא"נט — כלי פייתון לניהול ותקשורת מול מסד הנתונים DuckDB'
+    )
+    parser.add_argument(
+        "-d",
+        "--db-path",
+        type=str,
+        default=None,
+        help="נתיב לקובץ מסד הנתונים mashanet.duckdb (ברירת מחדל: איתור אוטומטי)",
+    )
+    parser.add_argument(
+        "-q",
+        "--query",
+        type=str,
+        default=None,
+        help='שאילתת SELECT להרצה מהירה והצגת תוצאות (למשל: -q "SELECT * FROM units LIMIT 5")',
+    )
+    parser.add_argument(
+        "-e",
+        "--exec",
+        type=str,
+        default=None,
+        help='פקודת DDL/DML להרצה (INSERT, UPDATE, DELETE, ALTER)',
+    )
+    parser.add_argument(
+        "-f",
+        "--file",
+        type=str,
+        default=None,
+        help="נתיב לקובץ SQL (.sql) להרצה מלאה מול מסד הנתונים",
+    )
+
+    args = parser.parse_args()
+
+    db_path = args.db_path or find_default_db_path()
+
+    if args.query or args.exec:
+        sql = args.query or args.exec
+        try:
+            headers, rows, count = execute_query(sql, db_path)
+            if headers is not None:
+                print(format_table(headers, rows))
+                print(f"\n({count} שורות הוחזרו)")
+            else:
+                print("הפקודה בוצעה בהצלחה.")
+        except Exception as e:
+            print(f"שגיאה בהרצת השאילתה: {e}")
+            sys.exit(1)
+        return
+
+    if args.file:
+        sql_file = Path(args.file)
+        if not sql_file.is_file():
+            print(f"שגיאה: קובץ SQL לא נמצא: {sql_file}")
+            sys.exit(1)
+        content = sql_file.read_text(encoding="utf-8")
+        try:
+            headers, rows, count = execute_query(content, db_path)
+            print(f"הקובץ {sql_file.name} הופעל בהצלחה.")
+            if headers is not None:
+                print(format_table(headers, rows))
+        except Exception as e:
+            print(f"שגיאה בהרצת קובץ SQL: {e}")
+            sys.exit(1)
+        return
+
+    interactive_repl(db_path)
+
+
+if __name__ == "__main__":
+    main()

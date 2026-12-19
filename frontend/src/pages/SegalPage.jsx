@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { LayoutDashboard, FileText, Download, Eye, Calendar, Award, ChevronLeft, Loader2, Link2, Check } from 'lucide-react';
 import { PageHeroHeader } from '../components/common/PageHeroHeader';
 import { PdfPreviewModal } from '../components/modals/PdfPreviewModal';
+import { SlimDocumentRow } from '../components/common/SlimDocumentRow';
 import { api } from '../api/axiosClient';
 import { triggerDocumentDownload } from '../utils/fileActions';
 
@@ -23,7 +24,15 @@ export const SegalPage = () => {
         if (mounted) {
           const fetchedDashboards = res.data?.dashboards || res.data?.segal_dashboards || [];
           const fetchedCommands = res.data?.military_commands || res.data?.items || [];
-          setDashboards(fetchedDashboards);
+
+          // מיון הדש"בים לפי תאריך העלאה (מהחדש לישן)
+          const sortedDashboards = [...fetchedDashboards].sort((a, b) => {
+            const timeA = new Date(a.dashboard_date || a.created_at || 0).getTime();
+            const timeB = new Date(b.dashboard_date || b.created_at || 0).getTime();
+            return timeB - timeA;
+          });
+
+          setDashboards(sortedDashboards);
           setCommands(fetchedCommands);
 
           const params = new URLSearchParams(window.location.search);
@@ -39,8 +48,7 @@ export const SegalPage = () => {
               }, 250);
             }
           } else if (urlId) {
-            // Check if id matches dashboard or command
-            const matchedDash = fetchedDashboards.find((d) => d.uuid === urlId);
+            const matchedDash = sortedDashboards.find((d) => d.uuid === urlId);
             const matchedCmd = fetchedCommands.find((c) => c.uuid === urlId);
             if (matchedCmd) {
               setActiveTab('commands');
@@ -52,8 +60,8 @@ export const SegalPage = () => {
               setActiveTab('dashboards');
               setSelectedDashboard(matchedDash);
             }
-          } else if (fetchedDashboards.length > 0) {
-            setSelectedDashboard(fetchedDashboards[0]);
+          } else if (sortedDashboards.length > 0) {
+            setSelectedDashboard(sortedDashboards[0]);
           }
         }
       } finally {
@@ -113,7 +121,7 @@ export const SegalPage = () => {
             }`}
           >
             <LayoutDashboard className="w-4 h-4" />
-            <span>דש״בים וגאנטים</span>
+            <span>דש״בים</span>
           </button>
 
           <button
@@ -141,19 +149,17 @@ export const SegalPage = () => {
           /* TAB 1: דש"בים - מבנה דומה לדבר המפקד עם תפריט ימני ותצוגת גאנט/תמונה */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Sidebar list of dashboards (Right in RTL) */}
-            <div className="lg:col-span-4 bg-white border border-slate-200/90 rounded-xl p-3 shadow-xs space-y-2">
-              <div className="p-2 border-b border-slate-100 flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#0f1c3c]">לוחות וגאנטים (<bdi dir="ltr">{dashboards.length}</bdi>)</span>
-              </div>
-              <div className="space-y-1.5 max-h-[640px] overflow-y-auto pe-1">
+            <div className="lg:col-span-4 bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs space-y-3">
+              <div className="space-y-3 max-h-[640px] overflow-y-auto pe-1">
                 {dashboards.map((dash) => {
                   const isSelected = selectedDashboard?.uuid === dash.uuid;
+                  const dashDate = dash.dashboard_date || dash.created_at;
                   return (
                     <button
                       key={dash.uuid}
                       type="button"
                       onClick={() => setSelectedDashboard(dash)}
-                      className={`w-full text-right p-3 rounded-xl transition-all cursor-pointer flex flex-col gap-1 border ${
+                      className={`w-full text-right p-3.5 rounded-xl transition-all cursor-pointer flex flex-col gap-1.5 border ${
                         isSelected
                           ? 'bg-gradient-to-r from-[#1b2557] to-[#0f1c3c] text-white border-[#c9a24a] shadow-xs'
                           : 'bg-[#fbfaf6] hover:bg-slate-100 text-slate-700 border-slate-200/70'
@@ -166,9 +172,15 @@ export const SegalPage = () => {
                         <ChevronLeft className={`w-3.5 h-3.5 ${isSelected ? 'text-[#e2c27a]' : 'text-slate-400'}`} />
                       </div>
                       {dash.description && (
-                        <p className={`text-[11px] line-clamp-1 ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
+                        <p className={`text-[11px] line-clamp-2 ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
                           {dash.description}
                         </p>
+                      )}
+                      {dashDate && (
+                        <div className="flex items-center gap-1.5 text-[10.5px] text-slate-400 font-mono mt-0.5">
+                          <Calendar className="w-3 h-3" />
+                          <bdi dir="ltr">{new Date(dashDate).toLocaleDateString('he-IL')}</bdi>
+                        </div>
                       )}
                     </button>
                   );
@@ -190,6 +202,15 @@ export const SegalPage = () => {
                       <h2 className="text-xl font-bold text-[#0f1c3c] font-serif">
                         {selectedDashboard.title}
                       </h2>
+                      {(selectedDashboard.dashboard_date || selectedDashboard.created_at) && (
+                        <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5 font-mono">
+                          <Calendar className="w-3.5 h-3.5 text-[#c9a24a]" />
+                          <span>תאריך העלאה:</span>
+                          <bdi dir="ltr">
+                            {new Date(selectedDashboard.dashboard_date || selectedDashboard.created_at).toLocaleDateString('he-IL')}
+                          </bdi>
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -242,14 +263,29 @@ export const SegalPage = () => {
                     </p>
                   )}
 
-                  {/* Visual Image / Gantt Stage */}
-                  <div className="w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 relative min-h-[380px] flex items-center justify-center">
+                  {/* Visual Image / Gantt / PDF Stage */}
+                  <div className="w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 relative min-h-[380px] flex items-center justify-center p-2">
                     {selectedDashboard.file_path ? (
-                      <img
-                        src={api.file.getPreviewUrl(selectedDashboard.file_path)}
-                        alt={selectedDashboard.title}
-                        className="w-full h-auto max-h-[680px] object-contain rounded-xl select-none"
-                      />
+                      selectedDashboard.file_path.toLowerCase().endsWith('.pdf') ||
+                      selectedDashboard.file_path.toLowerCase().includes('.pdf') ? (
+                        <object
+                          data={api.file.getPreviewUrl(selectedDashboard.file_path)}
+                          type="application/pdf"
+                          className="w-full h-[680px] rounded-xl"
+                        >
+                          <iframe
+                            src={api.file.getPreviewUrl(selectedDashboard.file_path)}
+                            className="w-full h-[680px] border-0 rounded-xl"
+                            title={selectedDashboard.title}
+                          />
+                        </object>
+                      ) : (
+                        <img
+                          src={api.file.getPreviewUrl(selectedDashboard.file_path)}
+                          alt={selectedDashboard.title}
+                          className="w-full h-auto max-h-[680px] object-contain rounded-xl select-none"
+                        />
+                      )
                     ) : (
                       <div className="text-center p-12 text-slate-400 text-xs">
                         <LayoutDashboard className="w-10 h-10 mx-auto mb-2 opacity-30 text-[#0f1c3c]" />
@@ -266,7 +302,7 @@ export const SegalPage = () => {
             </div>
           </div>
         ) : (
-          /* TAB 2: רשימת פקודות - בדומה לתורה עם Preview והורדה */
+          /* TAB 2: רשימת פקודות סגל - קומפוננטת SlimDocumentRow אחידה עם שאר המערכת */
           <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
             <div className="p-4 sm:px-6 border-b border-slate-200 bg-gradient-to-l from-[#fbfaf6] to-white flex items-center justify-between">
               <div>
@@ -280,74 +316,26 @@ export const SegalPage = () => {
             </div>
 
             {commands.length > 0 ? (
-              <div className="divide-y divide-slate-100">
+              <div className="p-4 sm:p-6 space-y-2.5">
                 {commands.map((cmd) => {
                   const isHighlighted = highlightedCmdId === cmd.uuid;
                   const cmdShareUrl = `${window.location.origin}${window.location.pathname}?view=segal&tab=commands&id=${cmd.uuid}`;
                   return (
-                    <div
+                    <SlimDocumentRow
                       key={cmd.uuid}
                       id={`segal-cmd-${cmd.uuid}`}
-                      className={`p-4 sm:px-6 transition-all duration-150 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                        isHighlighted
-                          ? 'bg-[#fff8e6] border-s-4 border-[#c9a24a] ring-1 ring-[#c9a24a]/30'
-                          : 'hover:bg-[#fbfaf6]'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-[#0f1c3c]/10 text-[#0f1c3c] flex items-center justify-center shrink-0 mt-0.5">
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h4 className="text-sm font-bold text-[#0f1c3c] font-serif">{cmd.title}</h4>
-                          {cmd.description && (
-                            <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{cmd.description}</p>
-                          )}
-                          {cmd.document_date && (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 font-mono mt-1">
-                              <Calendar className="w-3 h-3" />
-                              {new Date(cmd.document_date).toLocaleDateString('he-IL')}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                        <button
-                          type="button"
-                          onClick={(e) => handleCopyLink(cmdShareUrl, cmd.uuid, e)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-[#0f1c3c] border border-slate-200 transition-colors cursor-pointer"
-                          title="העתקת קישור ישיר לפקודה זו"
-                        >
-                          {copiedId === cmd.uuid ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          ) : (
-                            <Link2 className="w-3.5 h-3.5 text-[#8c6b1f]" />
-                          )}
-                          <span>{copiedId === cmd.uuid ? 'הועתק!' : 'העתק קישור'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setPreviewDoc(cmd)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-[#0f1c3c] border border-slate-200 transition-colors cursor-pointer"
-                          title="צפייה מקדימה בפקודה"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-[#8c6b1f]" />
-                          <span>צפייה</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => triggerDocumentDownload(cmd, 'סגל')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] border border-[#c9a24a]/50 transition-colors cursor-pointer shadow-2xs"
-                          title="הורדת קובץ הפקודה"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>הורדה</span>
-                        </button>
-                      </div>
-                    </div>
+                      item={cmd}
+                      title={cmd.title}
+                      description={cmd.description}
+                      date={cmd.document_date || cmd.created_at}
+                      typeLabel={cmd.document_type_title || 'פקודת סגל'}
+                      domains={cmd.domains || []}
+                      subjects={cmd.subjects || []}
+                      mode="document"
+                      domainFallback="סגל"
+                      shareUrl={cmdShareUrl}
+                      isHighlighted={isHighlighted}
+                    />
                   );
                 })}
               </div>
@@ -365,10 +353,8 @@ export const SegalPage = () => {
         <PdfPreviewModal
           isOpen={Boolean(previewDoc)}
           onClose={() => setPreviewDoc(null)}
-          title={previewDoc.title || 'צפייה בפקודת סגל'}
-          filePath={previewDoc.file_path}
-          documentData={previewDoc}
-          domainName="פקודות סגל"
+          item={previewDoc}
+          domainLabel="סגל"
         />
       )}
     </div>

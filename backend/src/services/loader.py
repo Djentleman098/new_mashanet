@@ -45,6 +45,8 @@ def get_screen_data(screen_id: str, username: str):
         data['items'] = data.get('gallery_images', [])
     elif clean_id == 'moreshet':
         data['articles'] = data.get('moreshet_articles', [])
+        data['periods'] = data.get('moreshet_periods', [])
+        data['milestones'] = data.get('moreshet_milestones', [])
         data['items'] = data.get('moreshet_articles', [])
     elif clean_id == 'maarachot':
         data['items'] = data.get('system_versions', [])

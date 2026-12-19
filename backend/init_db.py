@@ -46,10 +46,34 @@ def init_database(admin_username=None, seed_data=False):
 
     # Ensure required columns exist on all tables
     with get_db_connection() as conn:
-        for tbl in ('system_versions', 'references', 'contact', 'commander_message'):
-            cols = {r[0] for r in conn.execute(f'describe "{tbl}"').fetchall()}
-            if tbl in ('system_versions', 'references') and 'file_path' not in cols:
+        for tbl in ('system_versions', 'references', 'contact', 'commander_message', 'units', 'assessments', 'documents', 'segal_dashboards', 'gallery_images', 'league_scores', 'moreshet_articles'):
+            try:
+                cols = {r[0] for r in conn.execute(f'describe "{tbl}"').fetchall()}
+            except Exception:
+                continue
+            if tbl in ('system_versions', 'references', 'assessments') and 'file_path' not in cols:
                 conn.execute(f'alter table "{tbl}" add column file_path varchar')
+            if tbl == 'assessments':
+                if 'score' not in cols:
+                    conn.execute('alter table "assessments" add column score decimal(5,1)')
+            if tbl == 'units' and 'unit_code' not in cols:
+                conn.execute('alter table "units" add column unit_code varchar')
+            if tbl == 'documents' and 'unit_uuid' not in cols:
+                conn.execute('alter table "documents" add column unit_uuid uuid')
+            if tbl == 'segal_dashboards' and 'dashboard_date' not in cols:
+                conn.execute('alter table "segal_dashboards" add column dashboard_date timestamp default current_timestamp')
+            if tbl == 'gallery_images' and 'image_date' not in cols:
+                conn.execute('alter table "gallery_images" add column image_date timestamp')
+            if tbl in ('documents', 'commander_message', 'references', 'segal_dashboards', 'assessments') and 'original_filename' not in cols:
+                conn.execute(f'alter table "{tbl}" add column original_filename varchar')
+            if tbl == 'league_scores':
+                if 'unit_code' not in cols:
+                    conn.execute('alter table "league_scores" add column unit_code varchar')
+                if 'unit_uuid' not in cols:
+                    conn.execute('alter table "league_scores" add column unit_uuid uuid')
+            if tbl == 'moreshet_articles':
+                if 'article_type' not in cols:
+                    conn.execute('alter table "moreshet_articles" add column article_type varchar default \'main\'')
             if tbl == 'contact':
                 if 'category' not in cols:
                     conn.execute('alter table "contact" add column category varchar')

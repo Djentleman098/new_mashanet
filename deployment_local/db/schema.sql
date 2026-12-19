@@ -104,6 +104,7 @@ create table if not exists "commander_message" (
     quote varchar,
     description varchar,
     file_path varchar,
+    original_filename varchar,
     display_mode varchar default 'text'
 );
 
@@ -135,6 +136,8 @@ create table if not exists "documents" (
     title varchar not null,
     description varchar,
     file_path varchar,
+    original_filename varchar,
+    unit_uuid uuid references units(uuid),
     active boolean default true not null,
     document_date timestamp,
     documnet_date timestamp
@@ -176,7 +179,8 @@ create table if not exists "references" (
     end_date timestamp,
     title varchar not null,
     description varchar,
-    file_path varchar
+    file_path varchar,
+    original_filename varchar
 );
 
 create table if not exists "reference_subject" (
@@ -231,6 +235,7 @@ create table if not exists "units" (
     created_at timestamp default current_timestamp not null,
     updated_at timestamp default current_timestamp not null,
     deleted_at timestamp,
+    unit_code varchar,
     pkd varchar,
     pkd_t varchar,
     ugd varchar,
@@ -250,6 +255,9 @@ create table if not exists "assessments" (
     title varchar not null,
     status varchar,
     assessment_date timestamp,
+    score decimal(5,1),
+    file_path varchar,
+    original_filename varchar,
     description varchar,
     document_uuid uuid references documents(uuid)
 );
@@ -270,6 +278,8 @@ create table if not exists "league_scores" (
     created_at timestamp default current_timestamp not null,
     updated_at timestamp default current_timestamp not null,
     deleted_at timestamp,
+    unit_code varchar,
+    unit_uuid uuid,
     pkd varchar not null,
     ugd varchar,
     htv varchar,
@@ -287,6 +297,8 @@ create table if not exists "segal_dashboards" (
     title varchar not null,
     description varchar,
     file_path varchar,
+    original_filename varchar,
+    dashboard_date timestamp default current_timestamp,
     "order" integer,
     order_ integer,
     active boolean default true not null
@@ -309,6 +321,7 @@ create table if not exists "gallery_images" (
     title varchar,
     description varchar,
     file_path varchar not null,
+    image_date timestamp,
     gallery_subject_uuid uuid references gallery_subjects(uuid),
     "order" integer,
     order_ integer,
@@ -333,8 +346,31 @@ create table if not exists "moreshet_articles" (
     full_content text,
     author varchar,
     read_time varchar,
+    article_type varchar default 'main',
     "order" integer,
     order_ integer,
+    active boolean default true not null
+);
+
+create table if not exists "moreshet_periods" (
+    uuid uuid primary key default gen_random_uuid(),
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null,
+    deleted_at timestamp,
+    title varchar not null,
+    period_key varchar not null,
+    order_ integer default 1,
+    active boolean default true not null
+);
+
+create table if not exists "moreshet_milestones" (
+    uuid uuid primary key default gen_random_uuid(),
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null,
+    deleted_at timestamp,
+    year varchar not null,
+    event varchar not null,
+    order_ integer default 1,
     active boolean default true not null
 );
 

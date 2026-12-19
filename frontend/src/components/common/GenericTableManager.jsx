@@ -118,6 +118,14 @@ function serializeFormData(columns, formData) {
       payload[col.key] = val || null;
     }
   });
+
+  // Preserve auxiliary fields like original_filename and auto-derived unit hierarchy
+  for (const extraKey of ['original_filename', 'technical_title', 'unit', 'pkd', 'ugd', 'htv', 'unit_code']) {
+    if (formData[extraKey] !== undefined && payload[extraKey] === undefined) {
+      payload[extraKey] = formData[extraKey];
+    }
+  }
+
   return payload;
 }
 
@@ -193,8 +201,13 @@ export const GenericTableManager = ({
   const [batchFiles, setBatchFiles] = useState([]);
   const [batchDescription, setBatchDescription] = useState('');
   const [batchSubjectUuid, setBatchSubjectUuid] = useState('');
+  const [batchImageDate, setBatchImageDate] = useState('');
   const [batchUploading, setBatchUploading] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0 });
+
+  // ייבוא קובץ אקסל עבור ציוני ליגת המשא"ן
+  const [isImportingExcel, setIsImportingExcel] = useState(false);
+  const [excelImportResult, setExcelImportResult] = useState(null);
 
   const visibleColumns = useMemo(
     () => columns.filter((c) => !c.hideInTable),
@@ -208,7 +221,10 @@ export const GenericTableManager = ({
     setBatchFiles([]);
     setBatchDescription('');
     setBatchSubjectUuid('');
+    setBatchImageDate('');
     setBatchUploading(false);
+    setIsImportingExcel(false);
+    setExcelImportResult(null);
     setEditingUuid(null);
     setConfirmDeleteUuid(null);
     setSearchTerm('');
@@ -380,6 +396,8 @@ export const GenericTableManager = ({
           description: batchDescription.trim(),
           gallery_subject_uuid: batchSubjectUuid,
           file_path: uploaded.file_path,
+          original_filename: file.name,
+          image_date: batchImageDate ? `${batchImageDate}T08:00:00Z` : null,
           active: true,
           order_: i + 1,
         });
@@ -390,6 +408,7 @@ export const GenericTableManager = ({
       setBatchFiles([]);
       setBatchDescription('');
       setBatchSubjectUuid('');
+      setBatchImageDate('');
       await fetchItems();
       onItemChanged?.();
     } catch (err) {
@@ -408,12 +427,47 @@ export const GenericTableManager = ({
         entity,
         entity_uuid: entityUuid || undefined,
       });
-      setUploadedFileMetaByKey((prev) => ({ ...prev, [col.key]: uploaded }));
-      setFormState({ ...formState, [col.key]: uploaded.file_path });
+      setUploadedFileMetaByKey((prev) => ({
+        ...prev,
+        [col.key]: { ...uploaded, original_filename: file.name },
+      }));
+
+      const nextState = {
+        ...formState,
+        [col.key]: uploaded.file_path,
+        original_filename: file.name,
+        technical_title: file.name,
+      };
+
+      // In gallery_images, default title to file name without extension
+      if (entity === 'gallery_images' && !formState.title) {
+        nextState.title = file.name.replace(/\.[^/.]+$/, '');
+      }
+
+      setFormState(nextState);
     } catch (err) {
       setErrorMsg(err?.message || 'שגיאה בהעלאת הקובץ');
     } finally {
       setUploadingKeys((prev) => ({ ...prev, [col.key]: false }));
+    }
+  };
+
+  const handleExcelImport = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsImportingExcel(true);
+    setErrorMsg(null);
+    setExcelImportResult(null);
+    try {
+      const res = await api.crud.importLeagueScoresExcel(file);
+      setExcelImportResult(res);
+      await fetchItems();
+      onItemChanged?.();
+    } catch (err) {
+      setErrorMsg(err?.response?.data?.detail || err?.message || 'שגיאה בייבוא קובץ האקסל');
+    } finally {
+      setIsImportingExcel(false);
+      e.target.value = '';
     }
   };
 
@@ -434,20 +488,50 @@ export const GenericTableManager = ({
     }
 
     if (col.type === 'select') {
+      const isLeagueUnitSelector = entity === 'league_scores' && col.key === 'unit_uuid';
       return (
-        <select
-          required={col.required}
-          value={val || ''}
-          onChange={(e) => setFormState({ ...formState, [col.key]: e.target.value })}
-          className="w-full bg-[#F8FAFC] border border-slate-300 rounded-lg p-2 outline-none font-semibold text-xs"
-        >
-          <option value="">-- בחר {col.label} --</option>
-          {col.options?.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        <div className="space-y-1.5">
+          <select
+            required={col.required}
+            value={val || ''}
+            onChange={(e) => {
+              const selectedUuid = e.target.value;
+              const nextForm = { ...formState, [col.key]: selectedUuid };
+              if (isLeagueUnitSelector && col.options) {
+                const matched = col.options.find((o) => o.value === selectedUuid);
+                if (matched) {
+                  nextForm.unit = matched.unit || '';
+                  nextForm.pkd = matched.pkd || '';
+                  nextForm.ugd = matched.ugd || '';
+                  nextForm.htv = matched.htv || '';
+                  nextForm.unit_code = matched.unit_code || '';
+                }
+              }
+              setFormState(nextForm);
+            }}
+            className="w-full bg-[#F8FAFC] border border-slate-300 rounded-lg p-2 outline-none font-semibold text-xs"
+          >
+            <option value="">-- בחר {col.label} --</option>
+            {col.options?.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          {isLeagueUnitSelector && formState.unit && (
+            <div className="text-[11px] p-2 bg-slate-100 rounded-lg border border-slate-200 text-slate-700 space-y-0.5">
+              <div>
+                <b>יחידה:</b> {formState.unit}{' '}
+                {formState.unit_code ? `[קוד: ${formState.unit_code}]` : ''}
+              </div>
+              <div>
+                <b>שיוך היררכי:</b> {formState.pkd || 'ללא פיקוד'}{' '}
+                {formState.ugd ? `> ${formState.ugd}` : ''}{' '}
+                {formState.htv ? `> ${formState.htv}` : ''}
+              </div>
+            </div>
+          )}
+        </div>
       );
     }
 
@@ -744,11 +828,15 @@ export const GenericTableManager = ({
 
     if (col.type === 'file') {
       if (!rawVal) return <span className="text-slate-400">-</span>;
-      const fileName = String(rawVal).split('/').pop();
+      const cleanFileName =
+        item.original_filename ||
+        (item.technical_title ? item.technical_title.replace(/^sec:[^|]*\|/, '').trim() : '') ||
+        item.title ||
+        String(rawVal).split('/').pop();
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 max-w-[180px] truncate" dir="ltr">
           <FileText className="w-3 h-3 shrink-0 text-[#0f1c3c]" />
-          <span className="truncate">{fileName}</span>
+          <span className="truncate">{cleanFileName}</span>
         </span>
       );
     }
@@ -832,6 +920,24 @@ export const GenericTableManager = ({
             </button>
           )}
 
+          {entity === 'league_scores' && canAdd && (
+            <label className="text-xs font-bold text-[#0f1c3c] bg-[#e2c27a] hover:bg-[#c9a24a] border border-[#c9a24a] px-3.5 py-1.5 rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all">
+              {isImportingExcel ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0f1c3c]" />
+              ) : (
+                <Upload className="w-3.5 h-3.5" />
+              )}
+              <span>{isImportingExcel ? 'מייבא מאקסל...' : 'ייבוא מאקסל'}</span>
+              <input
+                type="file"
+                accept=".xlsx,.csv,.tsv"
+                className="sr-only"
+                disabled={isImportingExcel}
+                onChange={handleExcelImport}
+              />
+            </label>
+          )}
+
           {canAdd && (
             <button
               type="button"
@@ -866,6 +972,31 @@ export const GenericTableManager = ({
         </div>
       )}
 
+      {excelImportResult && (
+        <div className="p-3 bg-emerald-50 text-emerald-800 text-xs rounded-xl border border-emerald-200 flex flex-col gap-1.5">
+          <div className="flex items-center justify-between font-bold">
+            <span>
+              ✓ תהליך ייבוא האקסל הסתיים: {excelImportResult.inserted} ציונים הוזנו בהצלחה
+              {excelImportResult.failed > 0 ? `, ${excelImportResult.failed} שורות נכשלו` : ''}.
+            </span>
+            <button
+              type="button"
+              onClick={() => setExcelImportResult(null)}
+              className="text-emerald-700 hover:text-emerald-950 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          {excelImportResult.errors && excelImportResult.errors.length > 0 && (
+            <div className="mt-1 p-2 bg-white/80 rounded-lg text-red-700 border border-red-200 text-[11px] max-h-28 overflow-y-auto space-y-0.5">
+              {excelImportResult.errors.map((err, i) => (
+                <div key={i}>• {err}</div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* טופס העלאת תמונות במסה (Batch Upload) לגלריה */}
       {isBatchAdding && (
         <form
@@ -882,7 +1013,7 @@ export const GenericTableManager = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
                 נושא התמונות <span className="text-red-500">*</span>
@@ -900,6 +1031,18 @@ export const GenericTableManager = ({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                תאריך תמונות (לא חובה)
+              </label>
+              <input
+                type="date"
+                value={batchImageDate}
+                onChange={(e) => setBatchImageDate(e.target.value)}
+                className="w-full bg-[#F8FAFC] border border-slate-300 rounded-lg p-2 outline-none text-xs focus:border-[#c9a24a]"
+              />
             </div>
 
             <div>

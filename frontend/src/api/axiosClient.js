@@ -335,6 +335,21 @@ export const api = {
       });
       return true;
     },
+
+    /**
+     * Import league scores from Excel or CSV file
+     * @param {File} file - Excel (.xlsx) or CSV file
+     * @returns {Promise<{status: string, inserted: number, failed: number, errors: string[]}>}
+     */
+    async importLeagueScoresExcel(file) {
+      invalidateScreenCache();
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await apiClient.post('/crud/league_scores/import_excel', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return res.data;
+    },
   },
 
   // ================= 4. FILE CRUD (file upload/download service) =================
@@ -433,6 +448,14 @@ export const api = {
       }
       const clean = filePath.replace(/^\/+/, '');
       if (clean.startsWith('api/crud_files/')) {
+        return `/${clean}`;
+      }
+      if (
+        clean.startsWith('assets/') ||
+        clean.startsWith('css/') ||
+        clean.startsWith('fonts/') ||
+        clean.startsWith('img/')
+      ) {
         return `/${clean}`;
       }
       return `/api/crud_files/${encodeURIComponent(clean)}`;

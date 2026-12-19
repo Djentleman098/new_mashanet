@@ -7,9 +7,10 @@ import { fuzzyMatch } from '../../utils/textSearch.js';
 export const TachkirimBrowser = () => {
   const [items, setItems] = useState([]);
   const [unitsLookup, setUnitsLookup] = useState([]);
+  const [domainsLookup, setDomainsLookup] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [selectedEffort, setSelectedEffort] = useState('all');
+  const [selectedDomain, setSelectedDomain] = useState('all');
   const [selectedCommand, setSelectedCommand] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [targetTachkirId, setTargetTachkirId] = useState(null);
@@ -28,6 +29,7 @@ export const TachkirimBrowser = () => {
       const res = await api.loader.loadScreen('screen_tachkirim');
       setItems(res.data?.items || []);
       setUnitsLookup(res.lookups?.units || []);
+      setDomainsLookup(res.lookups?.domains || []);
     } finally {
       setLoading(false);
     }
@@ -42,19 +44,14 @@ export const TachkirimBrowser = () => {
   }, [fetchTachkirimData]);
 
   const handleResetFilters = () => {
-    setSelectedEffort('all');
+    setSelectedDomain('all');
     setSelectedCommand('all');
     setSearchTerm('');
   };
 
   const filteredItems = items.filter((item) => {
-    if (selectedEffort !== 'all') {
-      const matchEffort =
-        (selectedEffort === 'miluim' && (item.title?.includes('מילואים') || item.description?.includes('מילואים'))) ||
-        (selectedEffort === 'shlita' && (item.title?.includes('שליטה') || item.title?.includes('כוח אדם') || item.description?.includes('שליטה'))) ||
-        (selectedEffort === 'nifgaim' && (item.title?.includes('נפגעים') || item.description?.includes('נפגעים'))) ||
-        (selectedEffort === 'prat' && (item.title?.includes('פרט') || item.title?.includes('תנאי') || item.description?.includes('פרט')));
-      if (!matchEffort) return false;
+    if (selectedDomain !== 'all' && !item.domain_uuids?.includes(selectedDomain)) {
+      return false;
     }
 
     if (selectedCommand !== 'all') {
@@ -67,6 +64,7 @@ export const TachkirimBrowser = () => {
         searchTerm,
         item.title,
         item.description,
+        item.author,
         item.unit?.pkd,
         item.unit?.ugd,
         item.unit?.unit,
@@ -124,20 +122,21 @@ export const TachkirimBrowser = () => {
           <div className="pk-bar">
             <div className="pk-scr">
               <div className="pk-cats" role="tablist">
-                {[
-                  { id: 'all', t: 'כלל המאמצים' },
-                  { id: 'miluim', t: 'מילואים' },
-                  { id: 'shlita', t: 'שליטה בכוח אדם' },
-                  { id: 'nifgaim', t: 'נפגעים' },
-                  { id: 'prat', t: 'פרט ות״ש' },
-                ].map((eff) => (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDomain('all')}
+                  className={`pk-cat cursor-pointer ${selectedDomain === 'all' ? 'is-active is-on' : ''}`}
+                >
+                  כל עולמות התוכן
+                </button>
+                {domainsLookup.map((dom) => (
                   <button
-                    key={eff.id}
+                    key={dom.uuid}
                     type="button"
-                    onClick={() => setSelectedEffort(eff.id)}
-                    className={`pk-cat cursor-pointer ${selectedEffort === eff.id ? 'is-active is-on' : ''}`}
+                    onClick={() => setSelectedDomain(dom.uuid)}
+                    className={`pk-cat cursor-pointer ${selectedDomain === dom.uuid ? 'is-active is-on' : ''}`}
                   >
-                    {eff.t}
+                    {dom.title}
                   </button>
                 ))}
               </div>
@@ -168,7 +167,7 @@ export const TachkirimBrowser = () => {
             <div className="pk-count" aria-live="polite">
               נמצאו <b><bdi dir="ltr">{filteredItems.length}</bdi></b> תחקירים
             </div>
-            {(selectedEffort !== 'all' || selectedCommand !== 'all') && (
+            {(selectedDomain !== 'all' || selectedCommand !== 'all') && (
               <button
                 type="button"
                 onClick={handleResetFilters}
@@ -187,8 +186,10 @@ export const TachkirimBrowser = () => {
             <div className="space-y-2.5 my-4">
               {filteredItems.map((item) => {
                 const unitBadges = [
+                  item.unit?.unit && { uuid: 'unit', title: item.unit.unit },
                   item.unit?.pkd && { uuid: 'pkd', title: item.unit.pkd },
                   item.unit?.ugd && { uuid: 'ugd', title: item.unit.ugd },
+                  item.author && { uuid: 'author', title: `בעל תפקיד: ${item.author}` },
                 ].filter(Boolean);
 
                 const previewObj = item.document
@@ -213,7 +214,8 @@ export const TachkirimBrowser = () => {
                     description={item.description}
                     typeLabel="קובץ תחקיר"
                     domains={unitBadges}
-                    date={item.created_at}
+                    subjects={item.subjects || []}
+                    date={item.document_date || item.created_at}
                     domainFallback="תחקירים ולמידה"
                     mode="document"
                     isHighlighted={targetTachkirId === item.uuid}

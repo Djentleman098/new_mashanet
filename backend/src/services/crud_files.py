@@ -13,29 +13,64 @@ router = APIRouter(prefix='/api/crud_files', tags=['Files CRUD'])
 
 
 def record(file_uuid):
-    # Only query uuid column if file_uuid is a valid UUID format
     is_valid_uuid = False
+    clean_uuid = file_uuid
     try:
         from uuid import UUID
         UUID(file_uuid)
         is_valid_uuid = True
     except Exception:
+        # Check if stripping extension makes it a valid UUID
+        stem = Path(file_uuid).stem
+        try:
+            from uuid import UUID
+            UUID(stem)
+            clean_uuid = stem
+            is_valid_uuid = True
+        except Exception:
+            pass
+
+    tables_to_check = (
+        'links',
+        'documents',
+        'commander_message',
+        'segal_dashboards',
+        'assessments',
+        'references',
+        'gallery_images',
+        'moreshet_articles',
+    )
+
+    # 1. Try finding record by file_path first (exact match)
+    for tbl in tables_to_check:
+        try:
+            rows = db_fetch(tbl, {'file_path': file_uuid})
+            for r in rows:
+                if r.get('file_path') == file_uuid:
+                    return r
+        except Exception:
+            continue
+
+    # 2. If valid UUID, try finding by uuid column
+    if is_valid_uuid:
+        for target_id in (file_uuid, clean_uuid):
+            for tbl in tables_to_check:
+                try:
+                    rows = db_fetch(tbl, {'uuid': target_id})
+                    for r in rows:
+                        if str(r.get('uuid')) == target_id and r.get('file_path'):
+                            return r
+                except Exception:
+                    continue
+
+    # 3. If file physically exists in FILES_PATH, allow serving it
+    try:
+        p = safe_path(file_uuid)
+        if p.is_file():
+            return {'uuid': file_uuid, 'file_path': file_uuid}
+    except Exception:
         pass
 
-    if is_valid_uuid:
-        rows = db_fetch('documents', {'uuid': file_uuid})
-        if rows:
-            return rows[0]
-
-    # Try finding by file_path
-    rows = db_fetch('documents', {'file_path': file_uuid})
-    if rows:
-        return rows[0]
-
-    # If the file physically exists in FILES_PATH, allow serving it
-    p = safe_path(file_uuid)
-    if p.is_file():
-        return {'uuid': file_uuid, 'file_path': file_uuid}
     raise HTTPException(404, 'File not found')
 
 
@@ -81,7 +116,8 @@ def parse(metadata):
 def get_file(file_uuid: str, request: Request, download: bool = False):
     verify_permission(current_username(request), 'get_file', 'documents')
     r = record(file_uuid)
-    path = safe_path(r['file_path'])
+    file_path_val = r.get('file_path') or file_uuid
+    path = safe_path(file_path_val)
     if not path.is_file():
         raise HTTPException(404, 'File not found')
     ext = path.suffix.lower()
@@ -104,7 +140,21 @@ def get_file(file_uuid: str, request: Request, download: bool = False):
     }
     media_type = media_types.get(ext)
     import urllib.parse
-    raw_name = r.get('technical_title') or r.get('title') or path.name
+    req_filename = request.query_params.get('filename')
+    if req_filename:
+        raw_name = req_filename.strip()
+    else:
+        raw_name = r.get('original_filename') or r.get('technical_title') or r.get('title') or path.name
+        if str(raw_name).startswith('sec:'):
+            _, _, raw_name = raw_name[4:].partition('|')
+
+        # If raw_name is just the UUID hex, fallback to title or friendly name
+        stem = Path(raw_name).stem
+        if len(stem) >= 32 and all(c in '0123456789abcdefABCDEF-' for c in stem):
+            fallback_title = r.get('title')
+            if fallback_title:
+                raw_name = f"{fallback_title}{path.suffix}"
+
     if '.' in path.name and '.' not in raw_name:
         raw_name += path.suffix
     encoded_name = urllib.parse.quote(raw_name)

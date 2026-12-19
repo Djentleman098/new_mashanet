@@ -568,6 +568,27 @@ All API endpoints require active session authentication. In local development wi
   ```
 - **Response**: `{ "status": "synced" }`
 
+#### `POST /api/crud/league_scores/import_excel`
+- **Purpose**: Batch import HR League unit scores from Excel (`.xlsx`) or CSV/TSV files.
+- **Request Body**: `multipart/form-data` with `file`.
+- **Expected Columns**:
+  - Column 1: `קוד יחידה` (`unit_code`)
+  - Column 2: `תאריך` (`score_date`)
+  - Column 3: `ציון` (`score`)
+- **Validation**:
+  - Automatically matches `unit_code` against `units` table (`unit_code`).
+  - Automatically resolves Command (`pkd`), Division (`ugd`), Brigade (`htv`), and Unit name (`unit`).
+  - Rejects unknown unit codes and logs errors for invalid rows.
+- **Response**:
+  ```json
+  {
+    "status": "ok",
+    "inserted": 42,
+    "failed": 0,
+    "errors": []
+  }
+  ```
+
 ---
 
 ### 5.4 File Management Endpoints (`/api/crud_files`)
@@ -800,9 +821,18 @@ All database write and read operations are strictly fortified against SQL inject
 - **Junction & File Upload Protection**: The junction sync endpoint (`POST /api/crud/{table}/sync`) and file upload routes (`/api/crud_files`) strictly validate parent/target column names and entity types against allowed database tables.
 
 ### 6.5 Database Migrations and Changes Log (`db/db_changes.sql`)
-All incremental DDL schema alterations are tracked in `db/db_changes.sql`. To execute migrations in local or production environments:
+All incremental DDL schema alterations are tracked in `db/db_changes.sql`. Recent updates in Section 8 include:
+- `units`: added `unit_code VARCHAR` (organizational unit code for excel import matching).
+- `assessments`: added `file_path VARCHAR`, `score DECIMAL(5,1)`, and `original_filename VARCHAR`.
+- `documents`: added `unit_uuid UUID` (linking debriefs to units) and `original_filename VARCHAR`.
+- `segal_dashboards`: added `dashboard_date TIMESTAMP` (for chronological sorting) and `original_filename VARCHAR`.
+- `gallery_images`: added `image_date TIMESTAMP` (optional photo date for ordering).
+- `commander_message`, `references`: added `original_filename VARCHAR`.
+- `league_scores`: added `unit_code VARCHAR` and `unit_uuid UUID`.
+
+To execute migrations in local or production environments:
 ```powershell
-python -c "import duckdb, pathlib; conn = duckdb.connect('db/mashanet.duckdb'); conn.execute(pathlib.Path('db/db_changes.sql').read_text(encoding='utf-8')); conn.close()"
+python backend/db_tool.py -f db/db_changes.sql
 ```
 
 ### 6.6 Backup and Recovery
@@ -840,8 +870,10 @@ Role permissions are managed centrally in `backend/src/config.py` in the `ROLE_P
    - `updates` (עדכונים והתראות)
    - `commander_message` (דבר המפקד)
    - `documents_torah` (מסמכי תורה)
-   - `documents_tachkirim` / `reviews` (מסמכי תחקירים)
-   - `moreshet_articles` (כתבות מורשת)
+   - `documents_tachkirim` / `reviews` (מסמכי תחקירים ולמידה)
+   - `moreshet_articles` (כתבות ומבזקי מורשת)
+   - `moreshet_periods` (גליונות מורשת)
+   - `moreshet_milestones` (כרוניקה וציוני דרך)
 3. **ענף תוב"ם**:
    - `links` (לינקים למערכות)
    - `updates` (עדכונים והתראות)
@@ -860,9 +892,11 @@ Role permissions are managed centrally in `backend/src/config.py` in the `ROLE_P
    - `assessments` (ביקורות)
 6. **בה"ד 11**:
    - `updates` (עדכונים והתראות)
-   - `moreshet_articles` (כתבות מורשת)
+   - `moreshet_articles` (כתבות ומבזקי מורשת)
+   - `moreshet_periods` (גליונות מורשת)
+   - `moreshet_milestones` (כרוניקה וציוני דרך)
 7. **רמ"ד הו"ב**:
-   - `documents_tachkirim` / `reviews` (מסמכי תחקירים)
+   - `documents_tachkirim` / `reviews` (מסמכי תחקירים ולמידה)
 
 #### Backoffice Administration Partitioning (`AdminPage.jsx`):
 - **Role-Filtered View**: Non-admin users strictly see only the tables assigned to their branch.
@@ -899,6 +933,13 @@ To preserve official published books and memorial images across builds:
 - Heritage Book PDF: `frontend/public/assets/moreshet/moreshet_book.pdf`
 - Yizkor Memorial Wall Image: `frontend/public/assets/moreshet/yizkor_wall.jpg`
 - `deploy_local.bat` explicitly preserves these files during deployment using `xcopy /D /Y`.
+
+### 8.3 Preservation of Original File Names (No UUID Display)
+Across all system documents (Commander's Word, Knowledge Base, Training, Staff Directives, Debriefs & Learning, HR League, and ACA Audits):
+- **On-Disk Safety**: Files are stored with secure UUIDs inside `db/files/` to guarantee zero collisions and eliminate path injection vectors.
+- **Original Filename Tracking**: The uploaded filename is captured in `original_filename` / `technical_title` across all relevant tables.
+- **User Presentation & Download**: The frontend helper `getDocumentDisplayName(item)` in `frontend/src/utils/fileActions.js` strips technical prefixes and UUID strings, always resolving the original uploaded name or clean document title.
+- **HTTP Header Encoding**: `triggerDocumentDownload()` passes `&filename={encodedName}` to `/api/crud_files/{uuid}`, and `crud_files.py` emits RFC 5987 compliant UTF-8 `Content-Disposition` headers so the browser saves the file with its authentic name.
 
 ---
 
@@ -994,6 +1035,36 @@ To preserve official published books and memorial images across builds:
 Open `frontend/src/pages/HomePage.jsx`:
 - Edit `<section id="mission">` to change titles, mission/vision card text, and badge labels.
 - Core values pillars ("האדם יקר", "מקצועיות ומצוינות", "שליחות ואחריות") can be updated directly within the lower grid.
+
+### 9.4 Direct Database Interaction via `backend/db_tool.py`
+To communicate directly with the DuckDB database without external database GUI tools:
+- **Interactive SQL Shell (REPL)**:
+  ```powershell
+  python backend/db_tool.py
+  # Or specify a custom DB path:
+  python backend/db_tool.py --db-path "deployment_local/db/mashanet.duckdb"
+  ```
+  Commands inside the shell:
+  - Any SQL query ending with `;`:
+    `SELECT unit_code, pkd, unit FROM units WHERE unit_code IS NOT NULL;`
+    `UPDATE units SET unit_code = '105' WHERE unit = 'גולני';`
+  - `.tables` — Lists all tables in the database.
+  - `.schema <table_name>` — Inspects table columns, types, defaults, and keys.
+  - `.count` — Summarizes non-deleted record counts across all tables.
+  - `exit` or `quit` — Exits the interactive shell.
+
+- **Non-Interactive Query Execution**:
+  ```powershell
+  python backend/db_tool.py -q "SELECT count(*) FROM league_scores;"
+  python backend/db_tool.py -e "DELETE FROM league_scores WHERE score < 50;"
+  ```
+
+- **Executing Migration & Batch SQL Scripts**:
+  ```powershell
+  python backend/db_tool.py -f db/db_changes.sql
+  ```
+
+*Note: `db_tool.py` is present in `backend/` and is also copied to `deployment_local/backend/` for direct access in air-gapped production environments.*
 
 ---
 

@@ -166,10 +166,7 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
                   <div className="space-y-1">
                     <div className="px-3 py-1.5 text-[11px] text-slate-500 border-b border-slate-100 flex items-center justify-between">
                       <span className="font-bold text-[#0F1C3C]">
-                        נמצאו {searchResults.length} תוצאות תפעוליות:
-                      </span>
-                      <span className="text-[10px] bg-[#c9a24a]/15 text-[#8c6b1f] px-2 py-0.5 rounded-full font-bold">
-                        חיפוש גמיש (Fuzzy)
+                        נמצאו {searchResults.length} תוצאות:
                       </span>
                     </div>
                     {searchResults.map((item, idx) => (

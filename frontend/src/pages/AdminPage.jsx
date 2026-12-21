@@ -50,8 +50,11 @@ export const AdminPage = () => {
     documentTypes: [],
     referenceTypes: [],
     unitNames: [],
+    unitOptions: [],
+    unitsList: [],
     documents: [],
     gallerySubjects: [],
+    moreshetPeriods: [],
   });
 
   const [counts, setCounts] = useState({});
@@ -59,7 +62,7 @@ export const AdminPage = () => {
   useEffect(() => {
     (async () => {
       try {
-        const me = await api.auth.getFullMe();
+        const me = await (api.auth.getFullInfo ? api.auth.getFullInfo() : api.auth.getMe());
         setCurrentUser(me);
       } catch (e) {
         try {
@@ -93,6 +96,8 @@ export const AdminPage = () => {
         galleryImages,
         gallerySubjects,
         moreshetArticles,
+        moreshetPeriods,
+        moreshetMilestones,
         contacts,
         docsTorah,
         docsHadracha,
@@ -794,7 +799,7 @@ export const AdminPage = () => {
         ],
       },
     ],
-    [lookups.categories]
+    [lookups]
   );
 
   const isAdmin = useMemo(() => {

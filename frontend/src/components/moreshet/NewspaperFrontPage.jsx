@@ -1,3 +1,5 @@
+import { DeferredImage } from '../common/DeferredImage';
+import { copyLink } from '../../utils/copyLink';
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, Link2, Check } from 'lucide-react';
@@ -63,11 +65,11 @@ const HISTORICAL_ARTICLES = [
     periodLabel: 'מחשוב ודיגיטל',
     date: '1985–2020',
     kicker: 'חדשנות וטכנולוגיה',
-    title: 'מפנקסי השליש ועד משא״ן 360: המהפכה הדיגיטלית',
+    title: 'מפנקסי השליש ועד משא״ן 1: המהפכה הדיגיטלית',
     deck: 'מכרטיסיות ניקוב ומחשבים מרכזיים ועד דו״ח 1 דיגיטלי בידי המפקד בשטח.',
     desc: 'המעבר מניהול ידני בפנקסי שליש לכרטיסיות מנוקבות ולמערכות זמן אמת הפך את חיל המשא״ן לחלוץ טכנולוגי בצבא.',
     fullContent: `המעבר מניהול ידני בפנקסי שליש לכרטיסיות מנוקבות ולבסוף למסדי נתונים מוצפנים הפך את חיל המשא״ן לחלוץ טכנולוגי בצבא.
-כיום, מערכות כגון דו״ח 1 דיגיטלי, שחר שלישות ומשא״ן 360 מאפשרות למפקד לקבל תמונת מצב אמינה בזמן אמת, בלחיצת כפתור אחת.`,
+כיום, מערכות כגון דו״ח 1 דיגיטלי, שחר שלישות ומשא״ן 1 מאפשרות למפקד לקבל תמונת מצב אמינה בזמן אמת, בלחיצת כפתור אחת.`,
     author: 'מחלקת מערכות מידע ואמל״ח משא״ן',
     readTime: '2 דקות קריאה',
   },
@@ -93,7 +95,7 @@ const TIMELINE_MILESTONES = [
   { year: '1948', event: 'הקמת מערך השלישות (אג״ם 4) במלחמת העצמאות' },
   { year: '1973', event: 'הקמת מרכז השליטה המטכ״לי ומערך הנפגעים לאחר יום הכיפורים' },
   { year: '1992', event: 'מעבר לדיווח מצבות ממוחשב ותשתית מחשוב חילית' },
-  { year: '2016', event: 'כינון חיל משאבי האנוש והטמעת משא״ן 360' },
+  { year: '2016', event: 'כינון חיל משאבי האנוש והטמעת משא״ן 1' },
   { year: '2023–2026', event: 'גיוס חירום היסטורי וליווי יחידות במלחמת חרבות ברזל' },
 ];
 
@@ -166,11 +168,11 @@ export const NewspaperFrontPage = () => {
     }
   }, [articlesToDisplay]);
 
-  const handleCopyArticleLink = (art, e) => {
+  const handleCopyArticleLink = async (art, e) => {
     e?.stopPropagation?.();
     const artId = art.id || art.uuid;
     const url = `${window.location.origin}${window.location.pathname}?view=moreshet&article=${encodeURIComponent(artId)}`;
-    navigator.clipboard?.writeText(url).catch(() => {});
+    if (!(await copyLink(url))) return;
     setCopiedArticleId(artId);
     setTimeout(() => setCopiedArticleId(null), 2200);
   };
@@ -229,7 +231,7 @@ export const NewspaperFrontPage = () => {
         {/* Compact Double-Rule Masthead */}
         <header className="py-3 sm:py-4 text-center border-b-4 border-double border-stone-900">
           <div className="flex items-center justify-center gap-2.5 mb-1">
-            <img
+            <DeferredImage
               src="/img/hr-corps-logo.png"
               alt="סמל חיל משאבי האנוש"
               className="w-8 h-8 object-contain opacity-90"
@@ -333,7 +335,7 @@ export const NewspaperFrontPage = () => {
                 {leadStory.image && (
                   <figure className="space-y-1.5">
                     <div className="w-full bg-stone-100 border border-stone-400 overflow-hidden rounded-sm flex items-center justify-center p-1.5">
-                      <img
+                      <DeferredImage
                         src={leadStory.image}
                         alt={leadStory.title}
                         referrerPolicy="no-referrer"
@@ -376,7 +378,7 @@ export const NewspaperFrontPage = () => {
                       {secondaryRight.image ? (
                         <figure className="space-y-1">
                           <div className="w-full bg-stone-100 border border-stone-400 overflow-hidden rounded-sm flex items-center justify-center p-1.5">
-                            <img
+                            <DeferredImage
                               src={secondaryRight.image}
                               alt={secondaryRight.title}
                               referrerPolicy="no-referrer"
@@ -538,7 +540,7 @@ export const NewspaperFrontPage = () => {
             {selectedArticle.image && (
               <figure className="mb-5">
                 <div className="w-full bg-stone-100 border border-stone-400 overflow-hidden rounded-sm flex items-center justify-center p-2">
-                  <img
+                  <DeferredImage
                     src={selectedArticle.image}
                     alt={selectedArticle.title}
                     referrerPolicy="no-referrer"

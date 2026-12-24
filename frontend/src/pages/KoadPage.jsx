@@ -1,3 +1,4 @@
+import { copyLink } from '../utils/copyLink';
 import React, { useState, useEffect } from 'react';
 import { Check, Loader2, FileText, AlignLeft, Download, Link2 } from 'lucide-react';
 import { api } from '../api/axiosClient';
@@ -47,10 +48,10 @@ export const KoadPage = () => {
   const selectedLetter = letters.find((l) => l.uuid === activeLetterUuid) || letters[0] || null;
   const isPdfMode = selectedLetter?.display_mode === 'pdf';
 
-  const handleCopyLetterLink = (uuid, e) => {
+  const handleCopyLetterLink = async (uuid, e) => {
     e?.stopPropagation?.();
     const url = `${window.location.origin}${window.location.pathname}?view=koad&id=${uuid}`;
-    navigator.clipboard?.writeText(url).catch(() => {});
+    if (!(await copyLink(url))) return;
     setCopiedLetterUuid(uuid);
     setTimeout(() => setCopiedLetterUuid(null), 2200);
   };
@@ -161,6 +162,31 @@ export const KoadPage = () => {
           {selectedLetter && (
             <div className="lg:col-span-8">
               <article className={`hlt-sheet ${isPdfMode ? '!max-w-none w-full !p-4 sm:!p-6' : ''}`} id="hlt-sheet">
+                {/* Circular Commander / Letter Image */}
+                {(() => {
+                  const imagePath =
+                    selectedLetter.image_path ||
+                    (!isPdfMode && selectedLetter.file_path ? selectedLetter.file_path : null);
+                  if (!imagePath) return null;
+                  const ext = imagePath.split('.').pop()?.toLowerCase();
+                  const isImage = !ext || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'].includes(ext);
+                  if (!isImage) return null;
+
+                  return (
+                    <div className="flex justify-center mb-3.5">
+                      <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-2 border-[#c9a24a] shadow-lg ring-4 ring-[#0f1c3c]/10 bg-slate-100 flex items-center justify-center shrink-0">
+                        <img
+                          src={api.file.getPreviewUrl(imagePath)}
+                          alt={selectedLetter.author || selectedLetter.title}
+                          className="w-full h-full object-cover object-center"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {(selectedLetter.letter_date || selectedLetter.created_at) && (
                   <div className="text-center mb-4">
                     <p className="text-xs text-slate-400">

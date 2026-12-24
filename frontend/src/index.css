@@ -432,22 +432,22 @@
 .add-new-card-btn:hover { border-color: var(--accent-cyan); background: #F0F7FF; color: var(--accent-cyan); }
 
 /* Hero Carousel & Compact Search Styles */
-.hero-banner { 
-  position: relative; 
-  height: clamp(140px, 18vh, 210px); 
-  overflow: visible; 
-  display: flex; 
-  align-items: center; 
-  justify-content: center; 
-  z-index: 45; 
-  background: var(--navy-header); 
+.hero-banner {
+  position: relative;
+  height: clamp(140px, 18vh, 210px);
+  overflow: visible;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 45;
+  background: var(--navy-header);
 }
-.hero-slides { 
-  position: absolute; 
-  inset: 0; 
-  width: 100%; 
-  height: 100%; 
-  overflow: hidden; 
+.hero-slides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   pointer-events: none;
 }
 .hero-slide { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 0.8s ease-in-out; }

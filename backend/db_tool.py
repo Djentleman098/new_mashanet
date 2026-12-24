@@ -20,10 +20,15 @@ Mashanet Database Interactive CLI & Management Tool
    python db_tool.py -f path/to/migrations.sql
 """
 
-import os
 import sys
+import time
 import argparse
 from pathlib import Path
+
+if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
 
 # נסה לטעון duckdb
 try:
@@ -36,26 +41,11 @@ except ImportError:
 
 
 def find_default_db_path():
-    """איתור אוטומטי של קובץ מסד הנתונים במיקומים סטנדרטיים."""
-    env_path = os.getenv("DB_PATH", "").strip()
-    if env_path and Path(env_path).is_file():
-        return Path(env_path).resolve()
-
-    script_dir = Path(__file__).resolve().parent
-    candidates = [
-        script_dir.parent / "db" / "mashanet.duckdb",
-        script_dir / "db" / "mashanet.duckdb",
-        script_dir.parent / "deployment_local" / "db" / "mashanet.duckdb",
-        Path.cwd() / "db" / "mashanet.duckdb",
-        Path.cwd() / "deployment_local" / "db" / "mashanet.duckdb",
-    ]
-
-    for cand in candidates:
-        if cand.is_file():
-            return cand.resolve()
-
-    # ברירת מחדל גם אם הקובץ טרם נוצר פיזית
-    return (script_dir.parent / "db" / "mashanet.duckdb").resolve()
+    """Never guess a server DB from the working directory."""
+    root = Path(__file__).resolve().parent.parent
+    if (root / "runtime.py").is_file() or not (root / "dev.py").is_file():
+        raise SystemExit("Specify the existing server database explicitly with -d.")
+    return root / ".local" / "dev.duckdb"
 
 
 def format_table(headers, rows):
@@ -89,16 +79,35 @@ def format_table(headers, rows):
     return "\n".join(lines)
 
 
-def execute_query(sql_query, db_path=None, read_only=False):
+def execute_query(sql_query, db_path=None, read_only=False, max_retries=15, retry_delay=0.2):
     """
-    הרצת שאילתת SQL בודדת מול מסד הנתונים.
+    הרצת שאילתת SQL מול מסד הנתונים עם מנגנון ניסיונות חוזרים (Retry)
+    במידה והקובץ תפוס רגעית על ידי שאילתה אחרת של השרת.
     מחזירה: (headers, rows, rows_affected)
     """
     path = Path(db_path) if db_path else find_default_db_path()
-    if not path.parent.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.is_file():
+        raise FileNotFoundError(f"Existing DuckDB file required: {path}")
 
-    conn = duckdb.connect(str(path), read_only=read_only)
+    conn = None
+    for attempt in range(max_retries):
+        try:
+            conn = duckdb.connect(str(path), read_only=read_only)
+            break
+        except Exception as e:
+            err_str = str(e).lower()
+            if attempt < max_retries - 1 and (
+                "lock" in err_str
+                or "used by another process" in err_str
+                or "conflict" in err_str
+                or "io error" in err_str
+            ):
+                time.sleep(retry_delay)
+                continue
+            raise RuntimeError(
+                f"קובץ מסד הנתונים ({path.name}) נעול על ידי תהליך אחר לאחר {max_retries} ניסיונות: {e}"
+            ) from e
+
     try:
         cursor = conn.execute(sql_query)
         description = cursor.description
@@ -109,7 +118,8 @@ def execute_query(sql_query, db_path=None, read_only=False):
         else:
             return None, None, 0
     finally:
-        conn.close()
+        if conn:
+            conn.close()
 
 
 def interactive_repl(db_path=None):
@@ -236,7 +246,7 @@ def main():
         "--db-path",
         type=str,
         default=None,
-        help="נתיב לקובץ מסד הנתונים mashanet.duckdb (ברירת מחדל: איתור אוטומטי)",
+        help="נתיב לקובץ מסד הנתונים mashanet.duckdb (ברירת מחדל: מסד הפיתוח המקומי בלבד)",
     )
     parser.add_argument(
         "-q",
@@ -262,7 +272,9 @@ def main():
 
     args = parser.parse_args()
 
-    db_path = args.db_path or find_default_db_path()
+    db_path = Path(args.db_path).resolve() if args.db_path else find_default_db_path()
+    if not db_path.is_file():
+        parser.error(f"Existing DuckDB file required: {db_path}")
 
     if args.query or args.exec:
         sql = args.query or args.exec

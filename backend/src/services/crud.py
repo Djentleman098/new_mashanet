@@ -1,3 +1,6 @@
+from src.db.database import get_table_names
+from urllib.parse import urlsplit
+from contextlib import contextmanager
 import io
 import csv
 import zipfile
@@ -63,6 +66,28 @@ def get_table_columns(conn, table_name: str, write: bool = False):
     return cols
 
 
+RELATIONS = {
+    'document_domain': ('document_uuid', 'domain_uuid'),
+    'document_subject': ('document_uuid', 'subject_uuid'),
+    'reference_domain': ('reference_uuid', 'domain_uuid'),
+    'reference_subject': ('reference_uuid', 'subject_uuid'),
+    'system_version_subject': ('system_version_subject_uuid', 'subject_uuid'),
+    'system_version_document': ('system_version_subject_uuid', 'document_uuid'),
+}
+
+
+@contextmanager
+def content_transaction():
+    with get_db_connection() as conn:
+        conn.execute('BEGIN TRANSACTION')
+        try:
+            yield conn
+            conn.execute('COMMIT')
+        except Exception:
+            conn.execute('ROLLBACK')
+            raise
+
+
 def insert_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids):
     """Insert many-to-many junction table records securely."""
     if rel_table not in TABLES:
@@ -88,19 +113,18 @@ def insert_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids
 
 
 def sync_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids):
-    """Synchronize many-to-many junction table records securely."""
-    if rel_table not in TABLES:
-        return
-    validate_identifier(rel_table)
-    validate_identifier(parent_col)
-    valid_parent_uuid = validate_uuid_str(parent_id)
-
-    cols = get_table_columns(conn, rel_table)
-    if parent_col not in cols:
-        raise HTTPException(400, f'Invalid column for junction table {rel_table}')
-
-    conn.execute(f'delete from "{rel_table}" where "{parent_col}" = ?', [valid_parent_uuid])
-    insert_junction(conn, rel_table, parent_col, valid_parent_uuid, child_col, child_ids)
+    """Synchronize many-to-many junction table records."""
+    if RELATIONS.get(rel_table) != (parent_col, child_col):
+        raise HTTPException(400, 'Unsupported relation')
+    if not isinstance(child_ids, list):
+        raise HTTPException(400, 'Invalid relationship list')
+    try:
+        parent_id = str(UUID(str(parent_id)))
+        child_ids = list(dict.fromkeys(str(UUID(str(v))) for v in child_ids))
+    except ValueError:
+        raise HTTPException(400, 'Invalid relationship identifier') from None
+    conn.execute(f'delete from {quote(rel_table)} where {quote(parent_col)} = ?', [parent_id])
+    insert_junction(conn, rel_table, parent_col, parent_id, child_col, child_ids)
 
 
 def extract_relations(table_name: str, payload: dict):
@@ -137,6 +161,19 @@ def prepare_write_payload(table_name: str, cols: set, payload: dict, username: s
         elif k == 'order' and 'order_' in cols and 'order_' not in payload:
             clean['order_'] = v
 
+    if username and real_table in ('updates', 'documents'):
+        clean['username'] = username
+    for field in ('link', 'link_url', 'file_path'):
+        value = clean.get(field)
+        if value:
+            if not isinstance(value, str) or any(ord(c) < 32 for c in value):
+                raise HTTPException(400, 'Invalid link')
+            try:
+                parsed = urlsplit(value.strip())
+            except ValueError:
+                raise HTTPException(400, 'Invalid link') from None
+            if parsed.scheme not in ('', 'http', 'https', 'mailto', 'tel'):
+                raise HTTPException(400, 'Unsupported link type')
     # Table-specific requirements and column syncing
     if real_table == 'documents':
         sec = payload.get('section_key') or DOCUMENT_VIRTUAL_TABLES.get(table_name) or 'torah'
@@ -280,6 +317,7 @@ def enrich_records(conn, table_name: str, records: list):
 
         dd_rows = conn.execute(
             'select dd.document_uuid, d.uuid, d.title from document_domain dd join domains d on dd.domain_uuid=d.uuid where dd.deleted_at is null and d.deleted_at is null'
+            ' and cast(dd.document_uuid as varchar) in (select unnest(?))', [uuids]
         ).fetchall()
         for doc_id, dom_id, dom_title in dd_rows:
             s_doc_id = str(doc_id)
@@ -289,6 +327,7 @@ def enrich_records(conn, table_name: str, records: list):
 
         ds_rows = conn.execute(
             'select ds.document_uuid, s.uuid, s.title from document_subject ds join subjects s on ds.subject_uuid=s.uuid where ds.deleted_at is null and s.deleted_at is null'
+            ' and cast(ds.document_uuid as varchar) in (select unnest(?))', [uuids]
         ).fetchall()
         for doc_id, sub_id, sub_title in ds_rows:
             s_doc_id = str(doc_id)
@@ -308,6 +347,7 @@ def enrich_records(conn, table_name: str, records: list):
 
         rd_rows = conn.execute(
             'select rd.reference_uuid, d.uuid, d.title from reference_domain rd join domains d on rd.domain_uuid=d.uuid where rd.deleted_at is null and d.deleted_at is null'
+            ' and cast(rd.reference_uuid as varchar) in (select unnest(?))', [uuids]
         ).fetchall()
         for ref_id, dom_id, dom_title in rd_rows:
             s_ref_id = str(ref_id)
@@ -317,6 +357,7 @@ def enrich_records(conn, table_name: str, records: list):
 
         rs_rows = conn.execute(
             'select rs.reference_uuid, s.uuid, s.title from reference_subject rs join subjects s on rs.subject_uuid=s.uuid where rs.deleted_at is null and s.deleted_at is null'
+            ' and cast(rs.reference_uuid as varchar) in (select unnest(?))', [uuids]
         ).fetchall()
         for ref_id, sub_id, sub_title in rs_rows:
             s_ref_id = str(ref_id)
@@ -330,6 +371,7 @@ def enrich_records(conn, table_name: str, records: list):
             r['subjects'] = []
         svs_rows = conn.execute(
             'select svs.system_version_subject_uuid, s.uuid, s.title from system_version_subject svs join subjects s on svs.subject_uuid=s.uuid where svs.deleted_at is null and s.deleted_at is null'
+            ' and cast(svs.system_version_subject_uuid as varchar) in (select unnest(?))', [uuids]
         ).fetchall()
         for sv_id, sub_id, sub_title in svs_rows:
             s_sv_id = str(sv_id)
@@ -359,10 +401,28 @@ def enrich_records(conn, table_name: str, records: list):
     return records
 
 
+OPTIONAL_TABLES = frozenset(('navigation_tabs', 'usage_logs', 'moreshet_periods', 'moreshet_milestones'))
+
+def section_condition(section, params):
+    """Filter before fetching rows. Match the legacy technical_title decoder."""
+    test = """(case
+        when starts_with(technical_title, 'sec:')
+            then coalesce(nullif(split_part(substr(technical_title, 5), '|', 1), ''), 'torah')
+        when technical_title in ('torah','hadracha','segal','tachkirim') then technical_title
+        else 'torah' end)"""
+    params.append(section)
+    if section == 'hadracha':
+        return test + " in (?, 'hatmaa')"
+    return test + ' = ?'
+
+
 def db_fetch(table_name: str, filters: dict = None, conn=None):
     filters = filters or {}
     real_table = resolve_real_table(table_name)
     section_filter = DOCUMENT_VIRTUAL_TABLES.get(table_name)
+
+    if real_table in OPTIONAL_TABLES and real_table not in get_table_names():
+        return []
 
     def _do_fetch(active_conn):
         cols = get_table_columns(active_conn, real_table, write=False)
@@ -374,12 +434,12 @@ def db_fetch(table_name: str, filters: dict = None, conn=None):
         for k, v in clean_filters.items():
             q += f' and "{k}" = ?'
             params.append(v)
+        if section_filter:
+            q += ' and ' + section_condition(section_filter, params)
         result = active_conn.execute(q, params)
         columns = [c[0] for c in result.description]
         records = [dict(zip(columns, r)) for r in result.fetchall()]
         enriched = enrich_records(active_conn, real_table, records)
-        if section_filter:
-            enriched = [r for r in enriched if (r.get('section_key') or 'torah') == section_filter]
         return enriched
 
     if conn is not None:
@@ -394,7 +454,7 @@ def db_create(table_name: str, payload: dict, username: str = None):
     if table_name in DOCUMENT_VIRTUAL_TABLES:
         p['section_key'] = DOCUMENT_VIRTUAL_TABLES[table_name]
 
-    with get_db_connection() as conn:
+    with content_transaction() as conn:
         write_cols = get_table_columns(conn, real_table, write=True)
         relations = extract_relations(real_table, p)
         clean_payload = prepare_write_payload(table_name, write_cols, p, username=username)
@@ -426,6 +486,83 @@ def db_create(table_name: str, payload: dict, username: str = None):
         return str_uuid
 
 
+import duckdb
+
+def _prepare_document_patch(conn, doc, fields, relations):
+    # Called inside content_transaction. Never run the form's unchanged foreign
+    # key through SET. DuckDB may rewrite that update as a delete+insert.
+    if 'document_type_uuid' in fields:
+        current = conn.execute(
+            'select document_type_uuid from documents where uuid=? and deleted_at is null',
+            [doc]).fetchone()
+        if not current:
+            raise HTTPException(404, 'Record not found')
+        new = fields['document_type_uuid']
+        if new not in ('', None):
+            try:
+                new = str(UUID(str(new).strip()))
+            except (ValueError, TypeError):
+                raise HTTPException(400, 'Invalid document type identifier') from None
+        else:
+            new = None
+        old = str(current[0]).lower() if current[0] is not None else None
+        if old == new:
+            fields.pop('document_type_uuid')
+        else:
+            fields['document_type_uuid'] = new
+
+    # A form round trip must not delete and recreate unchanged junction rows.
+    # For changed selections preserve existing link IDs and soft-deleted history.
+    delta = []
+    for rel, (parent, child, values) in relations.items():
+        if rel not in ('document_domain', 'document_subject') or RELATIONS.get(rel) != (parent, child):
+            raise HTTPException(400, 'Unsupported document relation')
+        if not isinstance(values, list):
+            raise HTTPException(400, 'Invalid document selection list')
+        try:
+            wanted = set(str(UUID(str(v).strip())) for v in values)
+        except (ValueError, TypeError):
+            raise HTTPException(400, 'Invalid document selection identifier') from None
+        table, pk, ck = quote(rel), quote(parent), quote(child)
+        selected = conn.execute(
+            f'select {ck} from {table} where {pk}=? and deleted_at is null', [doc]).fetchall()
+        have = {str(row[0]).lower() for row in selected if row[0] is not None}
+        delta.append((rel, parent, child, sorted(have - wanted), sorted(wanted - have)))
+    return delta
+
+
+def _apply_document_selections(conn, doc, delta):
+    for rel, parent, child, removed, added in delta:
+        for key in removed:
+            conn.execute(
+                f'delete from {quote(rel)} where {quote(parent)}=? and {quote(child)}=? and deleted_at is null',
+                [doc, key])
+        if added:
+            insert_junction(conn, rel, parent, doc, child, added)
+
+
+def _document_failure(exc):
+    # Expose categories only. No paths, SQL text, names, identifiers or row values.
+    if isinstance(exc, duckdb.ConstraintException):
+        reason = str(exc).lower()
+        if 'still referenced' in reason:
+            return HTTPException(409, 'DOC_REFERENCED: linked records prevent this change')
+        if 'foreign key' in reason:
+            return HTTPException(409, 'DOC_REFERENCE: refresh type, domain and subject selections')
+        if 'not null' in reason:
+            return HTTPException(400, 'DOC_REQUIRED: required value missing')
+        return HTTPException(409, 'DOC_CONSTRAINT: database constraint conflict')
+    if isinstance(exc, (duckdb.CatalogException, duckdb.BinderException)):
+        return HTTPException(400, 'DOC_SCHEMA: check document and link table definitions')
+    if isinstance(exc, (duckdb.ConversionException, duckdb.InvalidInputException)):
+        return HTTPException(400, 'DOC_VALUE: check date and identifier formats')
+    if isinstance(exc, (duckdb.IOException, duckdb.PermissionException)):
+        return HTTPException(503, 'DOC_STORAGE: check disk, file access and DB lock')
+    if isinstance(exc, duckdb.TransactionException):
+        return HTTPException(409, 'DOC_TRANSACTION: refresh the record and retry')
+    return HTTPException(400, 'DOC_DATABASE: operation failed')
+
+
 def db_update(table_name: str, record_uuid: str, payload: dict, username: str = None):
     real_table = resolve_real_table(table_name)
     valid_record_uuid = validate_uuid_str(record_uuid)
@@ -433,7 +570,7 @@ def db_update(table_name: str, record_uuid: str, payload: dict, username: str = 
     if table_name in DOCUMENT_VIRTUAL_TABLES:
         p['section_key'] = DOCUMENT_VIRTUAL_TABLES[table_name]
 
-    with get_db_connection() as conn:
+    with content_transaction() as conn:
         write_cols = get_table_columns(conn, real_table, write=True)
         exists = conn.execute(
             f'select 1 from "{real_table}" where uuid = ? and deleted_at is null',
@@ -443,6 +580,11 @@ def db_update(table_name: str, record_uuid: str, payload: dict, username: str = 
             raise HTTPException(404, 'Record not found')
 
         relations = extract_relations(real_table, p)
+
+        doc_delta = []
+        if real_table == 'documents':
+            doc_delta = _prepare_document_patch(conn, valid_record_uuid, p, relations)
+            relations = {}
 
         # 1. Clear junction rows FIRST to prevent DuckDB foreign key update collisions
         for rel_table, (parent_col, child_col, child_ids) in relations.items():
@@ -468,6 +610,8 @@ def db_update(table_name: str, record_uuid: str, payload: dict, username: str = 
         for rel_table, (parent_col, child_col, child_ids) in relations.items():
             insert_junction(conn, rel_table, parent_col, valid_record_uuid, child_col, child_ids)
 
+        if doc_delta:
+            _apply_document_selections(conn, valid_record_uuid, doc_delta)
         return True
 
 
@@ -491,6 +635,8 @@ def db_delete(table_name: str, record_uuid: str):
 def authorize(request, action, table):
     real_table = resolve_real_table(table)
     verify_permission(current_username(request), action, real_table)
+    if action != 'get' and real_table in OPTIONAL_TABLES and real_table not in get_table_names():
+        raise HTTPException(409, 'Feature unavailable on the current storage version')
 
 
 @router.get('/{table_name}')
@@ -507,12 +653,14 @@ def sync_relation_records(table_name: str, payload: dict, request: Request):
     parent_uuid = payload.get('parentUuid')
     target_key = payload.get('targetKey')
     target_uuids = payload.get('targetUuids', [])
+    if 'targetUuids' not in payload or not isinstance(target_uuids, list):
+        raise HTTPException(400, 'Invalid relationship list')
     if not parent_key or not parent_uuid or not target_key:
         raise HTTPException(400, 'Missing sync parameters')
     validate_identifier(parent_key)
     validate_identifier(target_key)
     valid_parent_uuid = validate_uuid_str(parent_uuid)
-    with get_db_connection() as conn:
+    with content_transaction() as conn:
         sync_junction(conn, real_table, parent_key, valid_parent_uuid, target_key, target_uuids or [])
     return {'status': 'synced'}
 
@@ -716,7 +864,12 @@ def create_record(table_name: str, payload: dict, request: Request):
 def update_record(table_name: str, record_uuid: str, payload: dict, request: Request):
     user = current_username(request)
     authorize(request, 'patch', table_name)
-    db_update(table_name, record_uuid, payload, username=user)
+    try:
+        db_update(table_name, record_uuid, payload, username=user)
+    except duckdb.Error as exc:
+        if resolve_real_table(table_name) != 'documents':
+            raise
+        raise _document_failure(exc) from None
     return {'status': 'updated'}
 
 

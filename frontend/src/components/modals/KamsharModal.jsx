@@ -55,7 +55,7 @@ export const KamsharModal = ({ isOpen, onClose }) => {
               <div className="font-bold text-[#08223A] text-sm">קצין המשא"ן הראשי ורח"ט הנפגעים</div>
               <div className="text-xs text-slate-500">אגף כוח האדם • צבא ההגנה לישראל</div>
             </div>
-            <img
+            <img decoding="async"
               src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Tag-shalishut-new.png/120px-Tag-shalishut-new.png"
               alt="חותמת חיל המשא״ן"
               className="w-11 h-11 object-contain drop-shadow"

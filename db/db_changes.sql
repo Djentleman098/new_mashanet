@@ -223,6 +223,55 @@ WHERE NOT EXISTS (
     SELECT 1 FROM "moreshet_milestones" mm WHERE mm.year = m.year AND mm.deleted_at IS NULL
 );
 
+-- ==============================================================================
+-- 10. טבלת ניהול טאבים ותתי-טאבים (Navigation Tabs Management)
+-- תאריך עדכון: 2026-12-23
+-- שליטה על תצוגת הטאבים ותתי-הטאבים בסרגל הניווט העליון, סדר הופעתם והפעלתם/השבתתם
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS "navigation_tabs" (
+    uuid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    deleted_at TIMESTAMP,
+    tab_name VARCHAR NOT NULL,
+    sub_tab_name VARCHAR,
+    view_key VARCHAR NOT NULL,
+    order_ INTEGER DEFAULT 1 NOT NULL,
+    active BOOLEAN DEFAULT true NOT NULL
+);
+
+-- הזנת ברירת המחדל של כל הטאבים ותתי-הטאבים הקיימים במערכת
+INSERT INTO "navigation_tabs" (tab_name, sub_tab_name, view_key, order_, active)
+SELECT t.tab_name, t.sub_tab_name, t.view_key, t.order_, t.active
+FROM (
+    VALUES
+        ('דבר המפקד', NULL, 'koad', 1, true),
+        ('מורשת', NULL, 'moreshet', 2, true),
+        ('מורשת', 'מורשת החיל', 'moreshet', 1, true),
+        ('מורשת', 'ספר המורשת החיילי', 'moreshet_book', 2, true),
+        ('מורשת', 'יזכור', 'yizkor', 3, true),
+        ('מאגר הידע', NULL, 'torah', 3, true),
+        ('הדרכה', NULL, 'hatmaa', 4, true),
+        ('מערכות', NULL, 'maarachot', 5, true),
+        ('סגל', NULL, 'segal', 6, true),
+        ('תחקירים ולמידה', NULL, 'tachkirim', 7, true),
+        ('ליגת המשא״ן', NULL, 'tacharut', 8, true),
+        ('צור קשר', NULL, 'contact', 9, true)
+) AS t(tab_name, sub_tab_name, view_key, order_, active)
+WHERE NOT EXISTS (
+    SELECT 1 FROM "navigation_tabs"
+    WHERE tab_name = t.tab_name
+      AND (sub_tab_name = t.sub_tab_name OR (sub_tab_name IS NULL AND t.sub_tab_name IS NULL))
+      AND deleted_at IS NULL
+);
+
+-- ==============================================================================
+-- 11. הוספת עמודת תמונה עבור איגרות מפקד (Koad)
+-- ==============================================================================
+ALTER TABLE "commander_message" ADD COLUMN IF NOT EXISTS image_path VARCHAR;
+
+
 
 
 

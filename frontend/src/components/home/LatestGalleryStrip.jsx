@@ -1,3 +1,4 @@
+import { DeferredImage, useNearViewport } from '../common/DeferredImage';
 import React, { useState, useEffect, useMemo } from 'react';
 import { ChevronRight, ChevronLeft, ArrowLeft, Loader2, Eye } from 'lucide-react';
 import { api } from '../../api/axiosClient';
@@ -42,6 +43,54 @@ const FALLBACK_SAMPLES = [
   },
 ];
 
+// Individual Strip Card with skeleton placeholder and smooth hover lift
+function StripCard({ img, idx, onSelect }) {
+  const [isLoaded, setIsLoaded] = useState(false);
+  const rawPath = img.file_path || '';
+  const src =
+    rawPath.startsWith('/') || rawPath.startsWith('http')
+      ? rawPath
+      : api.file.getPreviewUrl(rawPath);
+
+  return (
+    <div
+      onClick={() => onSelect(img)}
+      className="relative rounded-xl overflow-hidden border border-[#c9a24a]/50 bg-slate-200/90 shadow-xs hover:shadow-xl hover:border-[#c9a24a] hover:-translate-y-1.5 transition-all duration-300 ease-out cursor-pointer group aspect-[4/3] flex items-center justify-center"
+      title={img.title || 'תמונה מהגלריה'}
+    >
+      {/* Shimmer placeholder while loading */}
+      {!isLoaded && (
+        <div className="absolute inset-0 bg-gradient-to-tr from-slate-200 via-slate-100 to-slate-200 animate-pulse flex items-center justify-center">
+          <Loader2 className="w-4 h-4 text-[#c9a24a]/60 animate-spin" />
+        </div>
+      )}
+
+      <img
+        src={src}
+        alt={img.title || 'גלריית חיל המשא״ן'}
+        className={`absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-all duration-300 ease-out ${
+          isLoaded ? 'opacity-100' : 'opacity-0'
+        }`}
+        loading={idx < 5 ? 'eager' : 'lazy'}
+        decoding="async"
+        onLoad={() => setIsLoaded(true)}
+        onError={(e) => {
+          setIsLoaded(true);
+          const fallback = FALLBACK_SAMPLES[idx % FALLBACK_SAMPLES.length]?.file_path;
+          if (fallback && e.target.getAttribute('src') !== fallback) {
+            e.target.src = fallback;
+          }
+        }}
+      />
+
+      {/* Hover Quick-view Icon */}
+      <div className="absolute top-2 left-2 z-10 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+        <Eye className="w-3 h-3 text-[#e2c27a]" />
+      </div>
+    </div>
+  );
+}
+
 export const LatestGalleryStrip = ({ onNavigate }) => {
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -66,14 +115,19 @@ export const LatestGalleryStrip = ({ onNavigate }) => {
     return () => window.removeEventListener('resize', updateVisibleCount);
   }, []);
 
-  // Fetch latest uploaded images from screen_gallery
+  const [stripRef, inView] = useNearViewport('180px', false);
+  const [requested, setRequested] = useState(false);
+  useEffect(() => { if (inView) setRequested(true); }, [inView]);
+  // Only request metadata for the preview strip as it approaches the viewport.
   useEffect(() => {
+    if (!requested) return;
     let mounted = true;
+    const controller = new AbortController();
     (async () => {
       try {
-        const res = await api.loader.loadScreen('screen_gallery');
+        const res = await api.crud.page('gallery_images', { mode: 'strip' }, controller.signal);
         if (!mounted) return;
-        const serverImgs = res.data?.images || res.data?.items || [];
+        const serverImgs = res.items || [];
 
         // Deduplicate images by uuid or file_path
         const seen = new Set();
@@ -116,31 +170,32 @@ export const LatestGalleryStrip = ({ onNavigate }) => {
     })();
     return () => {
       mounted = false;
+      controller.abort();
     };
-  }, []);
+  }, [requested]);
 
-  // Auto-advance loop every 4.5 seconds (paused on hover)
+  // Auto-advance loop every 5.5 seconds (advances by visible page count, paused on hover)
   useEffect(() => {
-    if (isHovered || images.length <= visibleCount) return;
+    if (!inView || isHovered || images.length <= visibleCount) return;
 
     const timer = setInterval(() => {
-      setStartIndex((prev) => (prev + 1) % images.length);
-    }, 4500);
+      setStartIndex((prev) => (prev + visibleCount) % images.length);
+    }, 5500);
 
     return () => clearInterval(timer);
-  }, [isHovered, images.length, visibleCount]);
+  }, [inView, isHovered, images.length, visibleCount]);
 
   // RTL navigation:
-  // "Next" (Left Arrow) advances to later images
-  // "Prev" (Right Arrow) goes back to earlier images
+  // "Next" (Left Arrow) advances to next page of 5 images
+  // "Prev" (Right Arrow) goes back to previous page of 5 images
   const handleNext = () => {
     if (images.length === 0) return;
-    setStartIndex((prev) => (prev + 1) % images.length);
+    setStartIndex((prev) => (prev + visibleCount) % images.length);
   };
 
   const handlePrev = () => {
     if (images.length === 0) return;
-    setStartIndex((prev) => (prev - 1 + images.length) % images.length);
+    setStartIndex((prev) => (prev - visibleCount + images.length) % images.length);
   };
 
   // Slice circular items so exactly visibleCount items are always shown without gaps
@@ -153,19 +208,19 @@ export const LatestGalleryStrip = ({ onNavigate }) => {
   }, [images, startIndex, visibleCount]);
 
   return (
-    <section
+    <section ref={stripRef}
       className="w-full max-w-[1100px] mx-auto px-4 py-2 select-none"
       dir="rtl"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      {/* Outer Card - matching .happ styling: #F0F3FA, rounded 22px */}
-      <div className="w-full rounded-[22px] bg-[#F0F3FA] border border-[#e3e7f1] p-5 sm:p-6 shadow-[0_10px_30px_-16px_rgba(27,37,87,0.12)]">
+      {/* Outer Card - matching .happ styling with thin gold/blue border */}
+      <div className="w-full rounded-[22px] bg-[#F0F3FA] border-2 border-[#c9a24a]/35 ring-1 ring-[#1b2557]/15 p-5 sm:p-6 shadow-[0_12px_32px_-16px_rgba(27,37,87,0.18)]">
         {/* Header with Title and Navigation Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-[#d6dbea]">
           <div>
             <span className="text-[12.5px] font-extrabold tracking-[0.12em] text-[#b8902f] block">
-              גלריית הווי
+             גלריה
             </span>
             <h3 className="text-[20px] sm:text-[22px] font-black text-[#1b2557] font-serif leading-tight">
               תמונות אחרונות שהועלו
@@ -174,25 +229,25 @@ export const LatestGalleryStrip = ({ onNavigate }) => {
 
           {/* Action Controls: Arrows and Full Gallery Link */}
           <div className="flex items-center gap-2.5 self-end sm:self-auto">
-            {/* Arrow Right: Previous in RTL */}
+            {/* Arrow Right: Previous 5 in RTL */}
             <button
               type="button"
               onClick={handlePrev}
               disabled={images.length <= visibleCount}
               className="w-8 h-8 rounded-full bg-white hover:bg-slate-50 text-[#1b2557] border border-[#d6dbea] shadow-xs flex items-center justify-center cursor-pointer hover:border-[#c9a24a] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-              title="לתמונה הקודמת (ימינה)"
+              title="ל-5 התמונות הקודמות (ימינה)"
               aria-label="הקודם"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
 
-            {/* Arrow Left: Next in RTL */}
+            {/* Arrow Left: Next 5 in RTL */}
             <button
               type="button"
               onClick={handleNext}
               disabled={images.length <= visibleCount}
               className="w-8 h-8 rounded-full bg-white hover:bg-slate-50 text-[#1b2557] border border-[#d6dbea] shadow-xs flex items-center justify-center cursor-pointer hover:border-[#c9a24a] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-              title="לתמונה הבאה (שמאלה)"
+              title="ל-5 התמונות הבאות (שמאלה)"
               aria-label="הבא"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -218,61 +273,38 @@ export const LatestGalleryStrip = ({ onNavigate }) => {
             <span className="text-xs font-bold">טוען תמונות אחרונות...</span>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 transition-all duration-300">
-            {currentItems.map((img, idx) => {
-              const rawPath = img.file_path || '';
-              const src =
-                rawPath.startsWith('/') || rawPath.startsWith('http')
-                  ? rawPath
-                  : api.file.getPreviewUrl(rawPath);
-
-              return (
-                <div
-                  key={`${img.uuid || idx}-${startIndex}`}
-                  onClick={() => setSelectedImage(img)}
-                  className="relative rounded-xl overflow-hidden border border-[#c9a24a]/30 bg-slate-900 shadow-xs hover:shadow-md hover:border-[#c9a24a] transition-all duration-200 cursor-pointer group aspect-[4/3] flex items-center justify-center"
-                  title={img.title || 'תמונה מהגלריה'}
-                >
-                  {/* Clean Image with zero overlay text covering the photo */}
-                  <img
-                    src={src}
-                    alt={img.title || 'גלריית חיל המשא״ן'}
-                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
-                    loading="lazy"
-                    onError={(e) => {
-                      if (e.target.src !== FALLBACK_SAMPLES[idx % FALLBACK_SAMPLES.length].file_path) {
-                        e.target.src = FALLBACK_SAMPLES[idx % FALLBACK_SAMPLES.length].file_path;
-                      }
-                    }}
-                  />
-
-                  {/* Hover Quick-view Icon */}
-                  <div className="absolute top-2 left-2 z-10 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Eye className="w-3 h-3 text-[#e2c27a]" />
-                  </div>
-                </div>
-              );
-            })}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 transition-opacity duration-300">
+            {currentItems.map((img, idx) => (
+              <StripCard
+                key={img.uuid || img.file_path || idx}
+                img={img}
+                idx={idx}
+                onSelect={setSelectedImage}
+              />
+            ))}
           </div>
         )}
 
-        {/* Pagination Dots */}
+        {/* Pagination Dots (Grouped by visibleCount pages) */}
         {images.length > visibleCount && (
           <div className="flex items-center justify-center gap-1.5 mt-3 pt-2">
-            {images.map((_, dotIdx) => (
-              <button
-                key={dotIdx}
-                type="button"
-                onClick={() => setStartIndex(dotIdx)}
-                className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                  dotIdx === startIndex % images.length
-                    ? 'w-5 bg-[#c9a24a]'
-                    : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-                }`}
-                title={`מעבר לתמונה ${dotIdx + 1}`}
-                aria-label={`שקופית ${dotIdx + 1}`}
-              />
-            ))}
+            {Array.from({ length: Math.ceil(images.length / visibleCount) }).map((_, pageIdx) => {
+              const currentPage = Math.floor(startIndex / visibleCount);
+              return (
+                <button
+                  key={pageIdx}
+                  type="button"
+                  onClick={() => setStartIndex((pageIdx * visibleCount) % images.length)}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    pageIdx === currentPage
+                      ? 'w-5 bg-[#c9a24a]'
+                      : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                  }`}
+                  title={`מעבר לעמוד ${pageIdx + 1}`}
+                  aria-label={`עמוד ${pageIdx + 1}`}
+                />
+              );
+            })}
           </div>
         )}
       </div>
@@ -281,7 +313,7 @@ export const LatestGalleryStrip = ({ onNavigate }) => {
       <GalleryLightboxModal
         image={selectedImage}
         onClose={() => setSelectedImage(null)}
-        subjectTitle="גלריית הווי"
+        subjectTitle="גלריה"
       />
     </section>
   );

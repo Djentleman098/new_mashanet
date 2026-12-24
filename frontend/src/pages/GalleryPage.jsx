@@ -1,40 +1,64 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { DeferredImage } from '../components/common/DeferredImage';
+import { useTablePage } from '../api/useTablePage';
+import { PageControls } from '../components/common/PageControls';
+import React, { useState, useMemo } from 'react';
 import { Images, Loader2, Search, X, Tag, Download, Calendar } from 'lucide-react';
 import { PageHeroHeader } from '../components/common/PageHeroHeader';
 import { GalleryLightboxModal } from '../components/modals/GalleryLightboxModal';
 import { api } from '../api/axiosClient';
 
+// Individual Gallery Card with skeleton loading and upward hover lift
+function GalleryCard({ img, subTitle, onSelect }) {
+  const [loaded, setLoaded] = useState(false);
+  const src = api.file.getPreviewUrl(img.file_path);
+
+  return (
+    <div
+      onClick={() => onSelect(img)}
+      className="group relative bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-xs hover:shadow-xl hover:border-[#c9a24a] hover:-translate-y-1.5 transition-all duration-300 ease-out cursor-pointer flex flex-col"
+    >
+      {/* Photo Container with skeleton placeholder */}
+      <div className="w-full aspect-[4/3] bg-slate-100 overflow-hidden relative">
+        {!loaded && (
+          <div className="absolute inset-0 bg-gradient-to-tr from-slate-200 via-slate-100 to-slate-200 animate-pulse flex items-center justify-center">
+            <Loader2 className="w-4 h-4 text-[#c9a24a]/50 animate-spin" />
+          </div>
+        )}
+        <img
+          src={src}
+          alt={img.title || 'תמונת גלריה'}
+          className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-300 ease-out ${
+            loaded ? 'opacity-100' : 'opacity-0'
+          }`}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+        />
+      </div>
+
+      {/* Caption Info */}
+      <div className="p-3 flex flex-col justify-between flex-1 gap-1">
+        <h3 className="font-semibold text-xs sm:text-sm text-[#0f1c3c] font-serif line-clamp-1 group-hover:text-[#8c6b1f] transition-colors">
+          {img.title || ''}
+        </h3>
+        {img.description && (
+          <p className="text-[11.5px] text-slate-500 line-clamp-1 leading-relaxed">
+            {img.description}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export const GalleryPage = () => {
-  const [images, setImages] = useState([]);
-  const [subjects, setSubjects] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [selectedSubject, setSelectedSubject] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [activeModalImage, setActiveModalImage] = useState(null);
 
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        const res = await api.loader.loadScreen('screen_gallery');
-        if (mounted) {
-          const fetchedImages = res.data?.images || res.data?.items || [];
-          const sorted = [...fetchedImages].sort((a, b) => {
-            const timeA = new Date(a.image_date || a.created_at || 0).getTime();
-            const timeB = new Date(b.image_date || b.created_at || 0).getTime();
-            return timeB - timeA;
-          });
-          setImages(sorted);
-          setSubjects(res.data?.subjects || res.lookups?.gallery_subjects || []);
-        }
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  const data = useTablePage('gallery_images', searchTerm, 'gallery', selectedSubject);
+  const { items: filteredImages, loading } = data;
+  const subjects = data.lookups.gallery_subjects || [];
 
   const subjectsMap = useMemo(() => {
     const m = {};
@@ -43,23 +67,6 @@ export const GalleryPage = () => {
     });
     return m;
   }, [subjects]);
-
-  const filteredImages = useMemo(() => {
-    return images.filter((img) => {
-      if (selectedSubject !== 'all' && img.gallery_subject_uuid !== selectedSubject) {
-        return false;
-      }
-      if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase();
-        const hit =
-          img.title?.toLowerCase().includes(q) ||
-          img.description?.toLowerCase().includes(q) ||
-          subjectsMap[img.gallery_subject_uuid]?.toLowerCase().includes(q);
-        if (!hit) return false;
-      }
-      return true;
-    });
-  }, [images, selectedSubject, searchTerm, subjectsMap]);
 
   const galleryVisual = (
     <div className="as-mon" aria-hidden="true">
@@ -102,11 +109,11 @@ export const GalleryPage = () => {
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
               }`}
             >
-              כלל התמונות (<bdi dir="ltr">{images.length}</bdi>)
+              כלל התמונות (<bdi dir="ltr">{data.all_count ?? 0}</bdi>)
             </button>
 
             {subjects.map((sub) => {
-              const count = images.filter((i) => i.gallery_subject_uuid === sub.uuid).length;
+              const count = sub.count;
               return (
                 <button
                   key={sub.uuid}
@@ -129,46 +136,23 @@ export const GalleryPage = () => {
           </span>
         </div>
 
+        <PageControls data={data} />
         {/* Gallery Grid */}
-        {loading ? (
+        {data.failure ? null : loading ? (
           <div className="bg-white border border-slate-200 rounded-xl p-16 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
             <Loader2 className="w-6 h-6 animate-spin text-[#c9a24a]" />
             <span>טוען תמונות גלריה...</span>
           </div>
         ) : filteredImages.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-            {filteredImages.map((img) => {
-              const subTitle = subjectsMap[img.gallery_subject_uuid] || 'אירוע';
-              return (
-                <div
-                  key={img.uuid}
-                  onClick={() => setActiveModalImage(img)}
-                  className="group relative bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-2xs hover:shadow-sm hover:border-[#c9a24a] transition-colors duration-150 cursor-pointer flex flex-col"
-                >
-                  {/* Photo Container - Clean display without blue overlay banner */}
-                  <div className="w-full aspect-[4/3] bg-slate-100 overflow-hidden relative">
-                    <img
-                      src={api.file.getPreviewUrl(img.file_path)}
-                      alt={img.title || 'תמונת גלריה'}
-                      className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-200"
-                      loading="lazy"
-                    />
-                  </div>
-
-                  {/* Caption Info */}
-                  <div className="p-3 flex flex-col justify-between flex-1 gap-1">
-                    <h3 className="font-semibold text-xs sm:text-sm text-[#0f1c3c] font-serif line-clamp-1 group-hover:text-[#8c6b1f] transition-colors">
-                      {img.title || ''}
-                    </h3>
-                    {img.description && (
-                      <p className="text-[11.5px] text-slate-500 line-clamp-1 leading-relaxed">
-                        {img.description}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+            {filteredImages.map((img) => (
+              <GalleryCard
+                key={img.uuid}
+                img={img}
+                subTitle={subjectsMap[img.gallery_subject_uuid] || 'אירוע'}
+                onSelect={setActiveModalImage}
+              />
+            ))}
           </div>
         ) : (
           <div className="bg-white border border-slate-200 rounded-2xl p-16 text-center text-xs text-slate-400 space-y-2">

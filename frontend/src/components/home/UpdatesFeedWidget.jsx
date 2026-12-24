@@ -173,7 +173,7 @@ export const UpdatesFeedWidget = ({
 
   const fetchUpdates = useCallback(async () => {
     try {
-      const res = await api.loader.loadScreen('screen_home');
+      const res = await api.loader.loadScreen('bulletins');
       setServerUpdates(res.data?.updates || []);
     } catch (e) {
       // Graceful fallback if loader fails

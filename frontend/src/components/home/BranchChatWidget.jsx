@@ -26,76 +26,10 @@ function getBranchAbbr(name) {
   return name.replace(/^(ענף|חטיבת|מדור|לשכת)\s+/, '').split(/\s+/)[0] || 'משא״ן';
 }
 
-// Authentic fallback message samples from ogmashanet
-const SAMPLE_MESSAGES = [
-  {
-    id: 's-1',
-    branch: 'ענף ביקורת אכ״א',
-    text: 'דוח הביקורת על ניהול ימי המילואים ביחידות פורסם. הממצאים וההמלצות לתיקון נמצאים בתורה החילית, בתיקיית מילואים.',
-    tag: 'event',
-    time: '16:20',
-    targetView: 'torah',
-  },
-  {
-    id: 's-2',
-    branch: 'ענף כ״א',
-    text: 'טבלאות התקן המעודכנות לשנת העבודה הופצו ליחידות. הן זמינות בתורה החילית, בתיקיית כוח אדם.',
-    time: '09:02',
-    targetView: 'torah',
-  },
-  {
-    id: 's-3',
-    branch: 'ענף תוה״ד',
-    text: 'מערך השיעור "שיחת זכויות" עודכן לפי הפקודה החדשה. מומלץ להוריד את הגרסה המעודכנת ממארזי ההדרכה.',
-    time: '09:40',
-    targetView: 'hatmaa',
-  },
-  {
-    id: 's-4',
-    branch: 'ענף תוב״ם',
-    text: 'התקלה בהפקת דוח 1 תוקנה. אם הדוח עדיין לא מופק אצלכם, התנתקו מהמערכת והתחברו מחדש.',
-    tag: 'urgent',
-    time: '11:15',
-    targetView: 'maarachot',
-  },
-  {
-    id: 's-5',
-    branch: 'ענף תוה״ד',
-    text: 'עלתה לתורה החילית פקודת קמש״ר מעודכנת בנושא שיבוץ מש״קיות ת״ש. הנוסח החדש נמצא בתיקיית ת״ש.',
-    time: '13:04',
-    targetView: 'torah',
-  },
-  {
-    id: 's-6',
-    branch: 'בה״ד 11',
-    text: 'מארז הדרכה מעודכן לקציני משא״ן חדשים ביחידות הלוחמות זמין להורדה בתיקיית ערכות הדרכה.',
-    tag: 'event',
-    time: 'אתמול',
-    targetView: 'hatmaa',
-  },
-  {
-    id: 's-7',
-    branch: 'חטיבת הנפגעים',
-    text: 'נוהל מעודכן לקשר רציף עם משפחות הנפגעים הועלה למאגר הפקודות והנהלים בתורה החילית.',
-    time: '14:10',
-    targetView: 'torah',
-  },
-  {
-    id: 's-8',
-    branch: 'לשכת קמש״ר',
-    text: 'איגרת מיוחדת מאת קצין משאבי האנוש הראשי פורסמה לעיון כלל סגלי המשא״ן.',
-    time: '14:30',
-    targetView: 'koad',
-  },
-];
-
 export const BranchChatWidget = ({ onNavigate, currentView = 'home', activeContext = null }) => {
-  // On additional screens (such as torah, hatmaa, etc.), start open in the bottom-right corner
-  const [isOpen, setIsOpen] = useState(() => {
-    return Boolean(currentView && currentView !== 'home' && currentView !== 'admin');
-  });
+  const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [notice, setNotice] = useState('');
   const [peekState, setPeekState] = useState('hidden'); // 'typing' | 'message' | 'hidden'
   const [activePeekMsg, setActivePeekMsg] = useState(null);
 
@@ -151,18 +85,73 @@ export const BranchChatWidget = ({ onNavigate, currentView = 'home', activeConte
     }
   };
 
-  // Fetch updates from screen_home or use authentic branch samples
+  // Auto-open chat 2 seconds after home screen loads
+  useEffect(() => {
+    if (currentView !== 'home') return;
+    const autoOpenTimer = setTimeout(() => {
+      setIsOpen(true);
+    }, 2000);
+    return () => clearTimeout(autoOpenTimer);
+  }, [currentView]);
+
+  // Initial load of bulletins on mount to populate notification badge and ticker
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const res = await api.loader.loadScreen('screen_home');
+        const res = await api.loader.loadScreen('bulletins');
+        if (!mounted) return;
+        const serverUpdates = res.data?.updates || [];
+        if (serverUpdates.length > 0) {
+          const formatted = serverUpdates.map((u, i) => {
+            const dateObj = new Date(u.date_created || u.created_at || Date.now());
+            const timeStr = dateObj.toLocaleTimeString('he-IL', {
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+            });
+            const isUrgent =
+              u.is_urgent ||
+              u.title?.includes('דחוף') ||
+              u.description?.includes('תקלה') ||
+              u.description?.includes('השבתה');
+
+            return {
+              id: u.uuid || `upd-${i}`,
+              branch: u.category_title || u.title || 'ענף תוה״ד',
+              text: u.description || u.title || '',
+              tag: isUrgent ? 'urgent' : '',
+              time: timeStr,
+              targetView: u.target_view,
+              section_key: u.section_key,
+            };
+          });
+          setMessages(formatted);
+          setNotice('');
+        }
+      } catch {
+        // silent initial load
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // When chat is open, refresh bulletins if not already loaded
+  useEffect(() => {
+    if (!isOpen || messages.length > 0) return;
+    setNotice('טוען עדכונים…');
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await api.loader.loadScreen('bulletins');
         if (!mounted) return;
         const serverUpdates = res.data?.updates || [];
 
         if (serverUpdates.length > 0) {
           const formatted = serverUpdates.map((u, i) => {
-            const dateObj = u.date_created ? new Date(u.date_created) : new Date();
+            const dateObj = new Date(u.date_created || u.created_at || Date.now());
             const timeStr = dateObj.toLocaleTimeString('he-IL', {
               hour: '2-digit',
               minute: '2-digit',
@@ -185,57 +174,19 @@ export const BranchChatWidget = ({ onNavigate, currentView = 'home', activeConte
             };
           });
 
-          // Combine server updates with authentic defaults if fewer than 5
-          const combined = [...formatted];
-          if (combined.length < 6) {
-            for (const s of SAMPLE_MESSAGES) {
-              if (combined.length >= 6) break;
-              combined.push(s);
-            }
-          }
-          setMessages(combined);
-          setUnreadCount(combined.length);
+          setMessages(formatted);
+          setNotice('');
         } else {
-          setMessages(SAMPLE_MESSAGES);
-          setUnreadCount(SAMPLE_MESSAGES.length);
+          setNotice('אין עדכונים להצגה.');
         }
-      } catch (err) {
-        if (mounted) {
-          setMessages(SAMPLE_MESSAGES);
-          setUnreadCount(SAMPLE_MESSAGES.length);
-        }
+      } catch {
+        if (mounted) setNotice('טעינת העדכונים נכשלה. אפשר לסגור ולפתוח שוב.');
       }
     })();
     return () => {
       mounted = false;
     };
-  }, []);
-
-  // Open chat in bottom right corner on additional screens (Torah, Hatmaa/Hadracha, etc.)
-  useEffect(() => {
-    if (currentView && currentView !== 'home' && currentView !== 'admin') {
-      setIsOpen(true);
-      setUnreadCount(0);
-    }
-  }, [currentView]);
-
-  // Requirement: Opens automatically after 3 seconds on landing page, unless closed by user in this session
-  useEffect(() => {
-    if (currentView === 'home') {
-      let closedInSession = false;
-      try {
-        closedInSession = sessionStorage.getItem('mnt_chat_closed') === '1';
-      } catch (e) {}
-
-      if (!closedInSession) {
-        const autoTimer = setTimeout(() => {
-          setIsOpen(true);
-          setUnreadCount(0);
-        }, 3000);
-        return () => clearTimeout(autoTimer);
-      }
-    }
-  }, [currentView]);
+  }, [isOpen, messages.length]);
 
   // Auto-scroll feed to bottom when chat opens or new message is added
   useEffect(() => {
@@ -300,15 +251,11 @@ export const BranchChatWidget = ({ onNavigate, currentView = 'home', activeConte
 
   const handleOpenChat = () => {
     setIsOpen(true);
-    setUnreadCount(0);
     setPeekState('hidden');
   };
 
   const handleCloseChat = () => {
     setIsOpen(false);
-    try {
-      sessionStorage.setItem('mnt_chat_closed', '1');
-    } catch (e) {}
   };
 
   const handleDismissPeek = (e) => {
@@ -365,7 +312,7 @@ export const BranchChatWidget = ({ onNavigate, currentView = 'home', activeConte
       )}
 
       {/* 2. Chat Widget (FAB Button + Pop-up Panel) */}
-      <div className={`mch ${isOpen ? 'open' : ''} ${unreadCount > 0 ? 'mchx-hot' : ''}`} dir="rtl">
+      <div className={`mch ${isOpen ? 'open' : ''}`} dir="rtl">
         {/* Chat Panel */}
         <div className="mch-panel" role="dialog" aria-label="צ׳אט הענפים">
           {/* Top Bar */}
@@ -392,6 +339,7 @@ export const BranchChatWidget = ({ onNavigate, currentView = 'home', activeConte
               <span>היום</span>
             </div>
 
+            {notice && <p role="status" className="p-4 text-center">{notice}</p>}
             {messages.map((m, idx) => {
               const isUrgent = m.tag === 'urgent';
               const isEvent = m.tag === 'event';
@@ -430,10 +378,10 @@ export const BranchChatWidget = ({ onNavigate, currentView = 'home', activeConte
           <div className="mch-foot">עדכונים שוטפים ישירות מענפי המשא״ן</div>
         </div>
 
-        {/* FAB Button */}
+        {/* FAB Button with Red Notification Badge */}
         <button
           type="button"
-          className="mch-fab cursor-pointer"
+          className="mch-fab cursor-pointer relative"
           onClick={() => (isOpen ? handleCloseChat() : handleOpenChat())}
           aria-label="צ׳אט הענפים והמבזקים"
           title="צ׳אט הענפים והמבזקים"
@@ -443,8 +391,14 @@ export const BranchChatWidget = ({ onNavigate, currentView = 'home', activeConte
             <path d="M8 9h8M8 12h5" />
           </svg>
 
-          {unreadCount > 0 && !isOpen && (
-            <span className="mch-badge">{unreadCount}</span>
+          {/* Red Notification Badge Circle */}
+          {messages.length > 0 && !isOpen && (
+            <span
+              className="absolute -top-1 -right-1 bg-[#dc2626] text-white text-[10.5px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white shadow-md z-30 pointer-events-none"
+              aria-label={`${messages.length} התראות`}
+            >
+              {messages.length}
+            </span>
           )}
         </button>
       </div>

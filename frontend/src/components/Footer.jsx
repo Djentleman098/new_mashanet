@@ -1,3 +1,4 @@
+import { DeferredImage } from './common/DeferredImage';
 import React from 'react';
 
 export const Footer = ({ onNavigate }) => {
@@ -12,7 +13,7 @@ export const Footer = ({ onNavigate }) => {
               aria-label="משאנ״ט 2.0, לעמוד הבית"
             >
               <span className="hft2-logo">
-                <img decoding="async" src="/img/hr-corps-logo.png" alt="לוגו חיל המשא״ן" />
+                <DeferredImage decoding="async" src="/img/hr-corps-logo.png" alt="לוגו חיל המשא״ן" />
               </span>
               <span className="hft2-name">
                 <b>משא״נט 2.0</b>
@@ -26,7 +27,7 @@ export const Footer = ({ onNavigate }) => {
               type="button"
               onClick={() => onNavigate('contact')}
               className="hft2-360 cursor-pointer"
-              title="פנייה למוקד משא״ן 360 ועמוד צור קשר"
+              title="פנייה למוקד משא״ן 1 ועמוד צור קשר"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true" className="w-5 h-5 ms-1">
                 <path
@@ -35,7 +36,7 @@ export const Footer = ({ onNavigate }) => {
                   stroke="none"
                 />
               </svg>
-              פנייה למרכז משא״ן 360
+              פנייה למרכז משא״ן 1
             </button>
           </div>
 

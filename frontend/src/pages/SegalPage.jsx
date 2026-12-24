@@ -1,3 +1,5 @@
+import { DeferredImage } from '../components/common/DeferredImage';
+import { copyLink } from '../utils/copyLink';
 import React, { useState, useEffect, useMemo } from 'react';
 import { LayoutDashboard, FileText, Download, Eye, Calendar, Award, ChevronLeft, Loader2, Link2, Check } from 'lucide-react';
 import { PageHeroHeader } from '../components/common/PageHeroHeader';
@@ -7,7 +9,7 @@ import { api } from '../api/axiosClient';
 import { triggerDocumentDownload } from '../utils/fileActions';
 
 export const SegalPage = () => {
-  const [activeTab, setActiveTab] = useState('dashboards'); // 'dashboards' | 'commands'
+  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(window.location.search).get('tab') === 'commands' ? 'commands' : 'dashboards'); // 'dashboards' | 'commands'
   const [dashboards, setDashboards] = useState([]);
   const [commands, setCommands] = useState([]);
   const [selectedDashboard, setSelectedDashboard] = useState(null);
@@ -15,67 +17,45 @@ export const SegalPage = () => {
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState(null);
   const [highlightedCmdId, setHighlightedCmdId] = useState(null);
+  const legacyLink = React.useRef(!new URLSearchParams(window.location.search).has('tab'));
 
   useEffect(() => {
     let mounted = true;
-    (async () => {
-      try {
-        const res = await api.loader.loadScreen('screen_segal');
-        if (mounted) {
-          const fetchedDashboards = res.data?.dashboards || res.data?.segal_dashboards || [];
-          const fetchedCommands = res.data?.military_commands || res.data?.items || [];
-
-          // מיון הדש"בים לפי תאריך העלאה (מהחדש לישן)
-          const sortedDashboards = [...fetchedDashboards].sort((a, b) => {
-            const timeA = new Date(a.dashboard_date || a.created_at || 0).getTime();
-            const timeB = new Date(b.dashboard_date || b.created_at || 0).getTime();
-            return timeB - timeA;
-          });
-
-          setDashboards(sortedDashboards);
-          setCommands(fetchedCommands);
-
-          const params = new URLSearchParams(window.location.search);
-          const urlTab = params.get('tab');
-          const urlId = params.get('id');
-
-          if (urlTab === 'commands') {
-            setActiveTab('commands');
-            if (urlId) {
-              setHighlightedCmdId(urlId);
-              setTimeout(() => {
-                document.getElementById(`segal-cmd-${urlId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }, 250);
-            }
-          } else if (urlId) {
-            const matchedDash = sortedDashboards.find((d) => d.uuid === urlId);
-            const matchedCmd = fetchedCommands.find((c) => c.uuid === urlId);
-            if (matchedCmd) {
-              setActiveTab('commands');
-              setHighlightedCmdId(urlId);
-              setTimeout(() => {
-                document.getElementById(`segal-cmd-${urlId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }, 250);
-            } else if (matchedDash) {
-              setActiveTab('dashboards');
-              setSelectedDashboard(matchedDash);
-            }
-          } else if (sortedDashboards.length > 0) {
-            setSelectedDashboard(sortedDashboards[0]);
-          }
+    setLoading(true);
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
+    const key = activeTab === 'commands' ? 'segal_commands' : 'segal';
+    api.loader.loadScreen(key).then(({ data }) => {
+      if (!mounted) return;
+      if (activeTab === 'commands') {
+        setCommands(data.military_commands || []);
+        setHighlightedCmdId(id);
+      } else {
+        const sorted = [...(data.dashboards || [])].sort((a, b) =>
+          new Date(b.dashboard_date || b.created_at || 0) - new Date(a.dashboard_date || a.created_at || 0));
+        if (legacyLink.current && id && !sorted.some(d => d.uuid === id)) {
+          legacyLink.current = false;
+          setActiveTab('commands');
+          return;
         }
-      } finally {
-        if (mounted) setLoading(false);
+        setDashboards(sorted);
+        setSelectedDashboard(sorted.find(d => d.uuid === id) || sorted[0] || null);
       }
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+    }).catch(() => {
+      if (mounted) { setCommands([]); setDashboards([]); setSelectedDashboard(null); }
+    }).finally(() => { if (mounted) setLoading(false); });
+    return () => { mounted = false; };
+  }, [activeTab]);
 
-  const handleCopyLink = (url, id, e) => {
+  useEffect(() => {
+    if (!loading && activeTab === 'commands' && highlightedCmdId) {
+      document.getElementById(`segal-cmd-${highlightedCmdId}`)?.scrollIntoView({ block: 'center' });
+    }
+  }, [loading, activeTab, highlightedCmdId]);
+
+  const handleCopyLink = async (url, id, e) => {
     e?.stopPropagation?.();
-    navigator.clipboard?.writeText(url).catch(() => {});
+    if (!(await copyLink(url))) return;
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2200);
   };
@@ -280,7 +260,7 @@ export const SegalPage = () => {
                           />
                         </object>
                       ) : (
-                        <img
+                        <DeferredImage
                           src={api.file.getPreviewUrl(selectedDashboard.file_path)}
                           alt={selectedDashboard.title}
                           className="w-full h-auto max-h-[680px] object-contain rounded-xl select-none"

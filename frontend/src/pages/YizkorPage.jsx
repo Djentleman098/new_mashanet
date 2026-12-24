@@ -1,3 +1,4 @@
+import { DeferredImage } from '../components/common/DeferredImage';
 import React, { useState } from 'react';
 import { Flame, Download, Eye, Maximize2 } from 'lucide-react';
 
@@ -35,7 +36,7 @@ export const YizkorPage = () => {
       {/* Main Full-Screen Wall Display */}
       <div className="relative flex-1 w-full flex items-center justify-center overflow-hidden bg-black">
         <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black">
-          <img
+          <DeferredImage
             src={yizkorImagePath}
             alt="יזכור - חיל משאבי האנוש"
             className="w-full h-full object-contain select-none"

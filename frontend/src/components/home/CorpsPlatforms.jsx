@@ -1,3 +1,4 @@
+import { DeferredImage } from '../common/DeferredImage';
 import React, { useState, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import { api } from '../../api/axiosClient';
@@ -77,7 +78,7 @@ const DEFAULT_PLATFORMS = [
   },
   {
     uuid: 'def-6',
-    title: 'מרכז משא״ן 360',
+    title: 'מרכז משא״ן 1',
     link: '#',
     is360: true,
     svg: (
@@ -86,7 +87,7 @@ const DEFAULT_PLATFORMS = [
         <path d="M9 9.5c.4 2.4 2.1 4.2 4.5 5l1.3-1.3 2 .9v1.5c-3.9.4-7.9-3.6-7.6-7.6h1.5l.9 2z" />
       </>
     ),
-    description: 'מוקד שירות וסיוע משא״ן 360 לפניות, בירורים וליווי אישי',
+    description: 'מוקד שירות וסיוע משא״ן 1 לפניות, בירורים וליווי אישי',
   },
 ];
 
@@ -177,7 +178,7 @@ export const CorpsPlatforms = ({ onNavigate }) => {
                 >
                   <span className="happ-ic">
                     {imgUrl ? (
-                      <img
+                      <DeferredImage
                         src={imgUrl}
                         alt={app.title}
                         style={{ width: '28px', height: '28px', objectFit: 'contain' }}

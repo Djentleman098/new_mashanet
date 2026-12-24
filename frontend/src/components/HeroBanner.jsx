@@ -30,25 +30,30 @@ export const HeroBanner = ({ onSelectSearchResult }) => {
   useEffect(() => {
     if (!query.trim()) {
       setSearchResults([]);
+      setIsSearching(false);
       return;
     }
 
     let isCurrent = true;
+    const controller = new AbortController();
     setIsSearching(true);
     const debounceTimer = setTimeout(async () => {
       try {
-        const results = await api.search.query(query);
+        const results = await api.search.query(query, controller.signal);
         if (isCurrent) {
           setSearchResults(results);
           setIsOpenDropdown(true);
         }
+      } catch {
+        if (isCurrent) setSearchResults([]);
       } finally {
         if (isCurrent) setIsSearching(false);
       }
-    }, 150);
+    }, 300);
 
     return () => {
       isCurrent = false;
+      controller.abort();
       clearTimeout(debounceTimer);
     };
   }, [query]);

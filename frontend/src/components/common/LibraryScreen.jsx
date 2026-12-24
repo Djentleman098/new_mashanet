@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useDeferredValue } from 'react';
 import { api } from '../../api/axiosClient';
 import { fuzzyMatch } from '../../utils/textSearch.js';
 import { PageHeroHeader } from './PageHeroHeader';
@@ -60,29 +60,37 @@ export const LibraryScreen = ({
     setSearchTerm('');
   };
 
-  const filteredItems = items.filter((item) => {
+  const domainCounts = useMemo(() => {
+    const counts = new Map();
+    for (const item of items) {
+      for (const id of new Set(item.domain_uuids || [])) counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    return counts;
+  }, [items]);
+  const deferredSearch = useDeferredValue(searchTerm);
+  const filteredItems = useMemo(() => items.filter((item) => {
     // When a search term is present, search broadly across the collection
-    if (selectedDomain !== 'all' && !searchTerm.trim()) {
+    if (selectedDomain !== 'all' && !deferredSearch.trim()) {
       const hasDomain = item.domain_uuids?.includes(selectedDomain);
       if (!hasDomain) return false;
     }
 
-    if (selectedSubjects.length > 0 && !searchTerm.trim()) {
+    if (selectedSubjects.length > 0 && !deferredSearch.trim()) {
       const hasAnySubject = selectedSubjects.some((subjId) => item.subject_uuids?.includes(subjId));
       if (!hasAnySubject) return false;
     }
 
-    if (selectedDocType !== 'all' && !searchTerm.trim()) {
+    if (selectedDocType !== 'all' && !deferredSearch.trim()) {
       if (item.document_type_uuid !== selectedDocType && item.document_type_title !== selectedDocType) {
         return false;
       }
     }
 
-    if (searchTerm.trim()) {
+    if (deferredSearch.trim()) {
       const subjectsStr = item.subjects?.map((s) => s.title).join(' ') || '';
       const domainsStr = item.domains?.map((d) => d.title).join(' ') || '';
       const match = fuzzyMatch(
-        searchTerm,
+        deferredSearch,
         item.title,
         item.description,
         item.technical_title,
@@ -97,7 +105,19 @@ export const LibraryScreen = ({
     }
 
     return true;
-  });
+  }), [items, deferredSearch, selectedDocType, selectedSubjects, selectedDomain]);
+
+  // Limit mounted rows. A direct document link must still work far down the list.
+  const [visibleLimit, setVisibleLimit] = useState(40);
+  useEffect(() => { setVisibleLimit(40); }, [filteredItems]);
+  const visibleItems = useMemo(() => {
+    const batch = filteredItems.slice(0, visibleLimit);
+    if (highlightedId && !batch.some(item => item.uuid === highlightedId)) {
+      const linked = filteredItems.find(item => item.uuid === highlightedId);
+      if (linked) batch.unshift(linked);
+    }
+    return batch;
+  }, [filteredItems, visibleLimit, highlightedId]);
 
   const hasActiveFilters =
     selectedDomain !== 'all' ||
@@ -143,7 +163,7 @@ export const LibraryScreen = ({
             <div className="pk-fgrid">
               {lookups.domains.map((dom) => {
                 const dKey = dom.uuid;
-                const count = items.filter((d) => d.domain_uuids?.includes(dKey)).length;
+                const count = domainCounts.get(dKey) || 0;
                 const isSelected = selectedDomain === dKey;
                 return (
                   <div
@@ -191,7 +211,7 @@ export const LibraryScreen = ({
                 {lookups.domains?.map((dom) => {
                   const dKey = dom.uuid;
                   const isSelected = selectedDomain === dKey;
-                  const count = items.filter((d) => d.domain_uuids?.includes(dKey)).length;
+                  const count = domainCounts.get(dKey) || 0;
                   return (
                     <button
                       key={dKey}
@@ -233,7 +253,7 @@ export const LibraryScreen = ({
             </div>
           ) : filteredItems.length > 0 ? (
             <div className="space-y-2.5 mt-4">
-              {filteredItems.map((item) => (
+              {visibleItems.map((item) => (
                 <SlimDocumentRow
                   key={item.uuid}
                   id={`doc-row-${item.uuid}`}
@@ -250,6 +270,12 @@ export const LibraryScreen = ({
                   shareUrl={`${window.location.origin}${window.location.pathname}?view=${viewKey}&id=${item.uuid}`}
                 />
               ))}
+              {visibleItems.length < filteredItems.length && (
+                <button type="button" onClick={() => setVisibleLimit(n => n + 40)}
+                  className="w-full rounded-xl border border-slate-300 p-3 cursor-pointer">
+                  הצגת מסמכים נוספים ({filteredItems.length - visibleItems.length})
+                </button>
+              )}
             </div>
           ) : (
             <div className="pk-empty text-center py-12">

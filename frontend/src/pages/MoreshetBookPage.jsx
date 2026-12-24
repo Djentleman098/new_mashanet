@@ -1,11 +1,25 @@
-import React, { useState } from 'react';
-import { BookOpen, Download, FileText, ExternalLink, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Download, FileText, ExternalLink, BookOpen } from 'lucide-react';
 import { PageHeroHeader } from '../components/common/PageHeroHeader';
 
 export const MoreshetBookPage = () => {
   // קובץ PDF קבוע לספר המורשת החיילי
   // הנתיב נשמר בתיקייה קבועה במערכת
   const bookPdfPath = '/assets/moreshet/moreshet_book.pdf';
+  const [available, setAvailable] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // This optional file can be supplied on the server after the build.
+    // Some IIS installations do not handle HEAD. Keep normal GET links there.
+    fetch(bookPdfPath, { method: 'HEAD', signal: controller.signal })
+      .then(response => {
+        const isHtml = response.headers.get('content-type')?.includes('text/html');
+        setAvailable([405, 501].includes(response.status) || (response.ok && !isHtml));
+      })
+      .catch(() => { if (!controller.signal.aborted) setAvailable(false); });
+    return () => controller.abort();
+  }, []);
 
   const bookVisual = (
     <div className="as-mon" aria-hidden="true">
@@ -31,6 +45,11 @@ export const MoreshetBookPage = () => {
       <div className="max-w-[1540px] mx-auto px-2 sm:px-4">
         <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col items-center text-center space-y-6">
 
+          {available !== true ? (
+            <p role="status" className="py-6 text-center text-[#0f1c3c]">
+              {available === null ? 'בודקים את זמינות הספר…' : 'ספר המורשת אינו זמין כרגע.'}
+            </p>
+          ) : <>
           {/* Action Buttons */}
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <a
@@ -68,6 +87,7 @@ export const MoreshetBookPage = () => {
               </div>
             </object>
           </div>
+          </>}
         </div>
       </div>
     </div>

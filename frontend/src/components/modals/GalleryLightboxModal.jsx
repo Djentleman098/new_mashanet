@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { X, Download, Calendar } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Download, Calendar, Loader2 } from 'lucide-react';
 import { api } from '../../api/axiosClient';
 
 export const GalleryLightboxModal = ({
@@ -7,6 +7,11 @@ export const GalleryLightboxModal = ({
   onClose,
   subjectTitle,
 }) => {
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    setIsLoaded(false);
+  }, [image]);
   useEffect(() => {
     if (!image) return;
     const handleKeyDown = (e) => {
@@ -55,12 +60,22 @@ export const GalleryLightboxModal = ({
           </button>
         </div>
 
-        {/* Large Image Stage */}
-        <div className="w-full max-h-[65vh] bg-slate-950 flex items-center justify-center overflow-hidden select-none">
+        {/* Large Image Stage - fixed minimum height and loading spinner */}
+        <div className="w-full h-[55vh] min-h-[380px] sm:min-h-[460px] bg-slate-950 flex items-center justify-center overflow-hidden select-none relative">
+          {!isLoaded && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-[#e2c27a]">
+              <Loader2 className="w-8 h-8 animate-spin" />
+              <span className="text-xs font-semibold text-slate-400">טוען תמונה באיכות מלאה...</span>
+            </div>
+          )}
           <img
+            decoding="async"
             src={previewSrc}
             alt={image.title || 'תמונת גלריה'}
-            className="max-w-full max-h-[65vh] object-contain"
+            onLoad={() => setIsLoaded(true)}
+            className={`max-w-full max-h-[55vh] object-contain transition-opacity duration-300 ${
+              isLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
           />
         </div>
 

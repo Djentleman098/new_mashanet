@@ -209,7 +209,7 @@ export const PdfPreviewModal = ({
         <div className="flex-1 overflow-y-auto bg-[#525659] p-4 sm:p-8">
           {isImageFile ? (
             <div className="w-full h-full min-h-[70vh] flex items-center justify-center bg-white/95 rounded-lg shadow-2xl p-4">
-              <img
+              <img decoding="async"
                 src={previewUrl}
                 alt={item.title}
                 className="max-w-full max-h-[75vh] object-contain rounded-lg"
@@ -284,7 +284,7 @@ export const PdfPreviewModal = ({
                   {/* Official Document Letterhead */}
                   <header className="flex items-start justify-between gap-4 pb-4 border-b-2 border-[#0f1c3c]">
                     <div className="flex items-center gap-3">
-                      <img
+                      <img decoding="async"
                         src="/img/hr-corps-logo.png"
                         alt="סמל חיל משאבי האנוש"
                         className="w-12 h-12 object-contain"
@@ -395,7 +395,7 @@ export const PdfPreviewModal = ({
                           <td className="p-2.5 border border-slate-300">שבועי</td>
                         </tr>
                         <tr>
-                          <td className="p-2.5 border border-slate-300 font-bold">מרכז משא״ן 360</td>
+                          <td className="p-2.5 border border-slate-300 font-bold">מרכז משא״ן 1</td>
                           <td className="p-2.5 border border-slate-300">מענה לשאלות, תמיכה במערכות ועדכון אסמכתאות</td>
                           <td className="p-2.5 border border-slate-300">זמינות מלאה</td>
                         </tr>

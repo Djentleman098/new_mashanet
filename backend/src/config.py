@@ -1,62 +1,40 @@
+"""One permissions policy and two explicit launch contexts. Never load deployment .env files."""
 import os
 from pathlib import Path
-from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parents[2]
+IIS_MODE = os.environ.get('MASHANET_IIS') == '1'
+DEV_MODE = os.environ.get('MASHANET_MODE') == 'development'
+DEV_USERNAME = os.environ.get('DEV_USERNAME', '').strip()
+
+if IIS_MODE == DEV_MODE:
+    raise RuntimeError('Start with dev.py locally or the configured IIS runtime on the server.')
 
 
-def load_env_file():
-    """Load the .env file and return the root path."""
-    script_path = Path(__file__).resolve()
-
-    # In both source repo and deployments, config.py is at <ROOT>/backend/src/config.py
-    root_candidate = None
-    if len(script_path.parents) >= 3:
-        candidate = script_path.parents[2]
-        if (candidate / 'backend').exists():
-            root_candidate = candidate
-
-    if root_candidate is None:
-        for parent in script_path.parents:
-            if (parent / 'db').exists() and (parent / 'backend').exists():
-                root_candidate = parent
-                break
-
-    if root_candidate is None:
-        root_candidate = script_path.parents[2] if len(script_path.parents) >= 3 else Path.cwd()
-
-    # Load .env file from application root or backend directory
-    env_paths = [
-        root_candidate / 'backend' / '.env',
-        root_candidate / '.env',
-    ]
-
-    for env_path in env_paths:
-        if env_path.is_file():
-            load_dotenv(env_path)
-            break
-
-    return root_candidate
+def server_path(name):
+    path = Path(os.environ.get(name, '').strip())
+    if not path.is_absolute():
+        raise RuntimeError(f'IIS requires an absolute {name}.')
+    return path.resolve()
 
 
-# Load .env first, then set ROOT
-ROOT = load_env_file()
+if IIS_MODE:
+    DB_PATH = server_path('DB_PATH')
+    FILES_PATH = server_path('FILES_PATH')
+else:
+    if any(os.environ.get(k) for k in ('MASHANET_IIS', 'IIS_PROXY_SECRET', 'IIS_AUTH_DOMAIN',
+                                       'DB_PATH', 'FILES_PATH')):
+        raise RuntimeError('Use a clean local environment without server configuration.')
+    if (ROOT / 'runtime.py').exists() or not (ROOT / 'dev.py').is_file():
+        raise RuntimeError('Development mode requires a separate source checkout.')
+    if DEV_USERNAME not in ('dev-admin', 'dev-editor', 'dev-reader'):
+        raise RuntimeError('Use dev.py to select a local test user.')
+    DB_PATH = ROOT / '.local' / 'dev.duckdb'
+    FILES_PATH = ROOT / '.local' / 'files'
+    for path in (DB_PATH, FILES_PATH):
+        if path.resolve() != path:
+            raise RuntimeError('Development storage must stay in the checkout.')
 
-# Helper to get env var or default path (relative paths always resolve against ROOT)
-def get_env_path(name, default_rel_path):
-    value = os.getenv(name, '').strip()
-    if value:
-        p = Path(value)
-        return (p if p.is_absolute() else (ROOT / p)).resolve()
-    return (ROOT / default_rel_path).resolve()
-
-# Environment variables
-DB_PATH = get_env_path('DB_PATH', 'db/mashanet.duckdb')
-FILES_PATH = get_env_path('FILES_PATH', 'db/files')
-AD_SERVER = os.getenv('AD_SERVER', '').strip()
-AD_DOMAIN = os.getenv('AD_DOMAIN', '').strip()
-AD_SERVICE_USER = os.getenv('AD_SERVICE_USER', '').strip()
-AD_SERVICE_PASSWORD = os.getenv('AD_SERVICE_PASSWORD', '')
-AD_SEARCH_BASE = os.getenv('AD_SEARCH_BASE', '').strip()
-DEV_USERNAME = os.getenv('DEV_USERNAME', '').strip()
 
 # Screen configuration - maps view names to their data requirements
 SCREEN_MAP = {
@@ -83,7 +61,7 @@ TABLES = (
     'units', 'assessments', 'reviews', 'league_scores',
     'segal_dashboards', 'gallery_subjects', 'gallery_images', 'moreshet_articles',
     'moreshet_periods', 'moreshet_milestones',
-    'usage_logs'
+    'usage_logs', 'navigation_tabs'
 )
 
 # Role-Based Access Control (RBAC) Permissions Matrix
@@ -147,4 +125,3 @@ VIRTUAL_TO_PHYSICAL_TABLE = {
 
 # Administrative tables strictly reserved for מנהלן
 ADMIN_ONLY_TABLES = {'auth', 'role', 'usage_logs', 'visits'}
-

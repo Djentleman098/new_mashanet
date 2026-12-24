@@ -408,7 +408,7 @@ export const AsmachtaManager = ({
         <div className="pk-wrap pk-help-in">
           <div className="pk-help-tx">
             <h3>נתקלתם בתקלה שלא מופיעה כאן?</h3>
-            <p>כתבו למוקד הוואטסאפ של מרכז משא״ן 360, וצוות תוב״ם יבדוק ויוציא אסמכתא במידת הצורך.</p>
+            <p>כתבו למוקד הוואטסאפ של מרכז משא״ן 1, וצוות תוב״ם יבדוק ויוציא אסמכתא במידת הצורך.</p>
           </div>
           <a
             className="pk-help-btn cursor-pointer"
@@ -416,7 +416,7 @@ export const AsmachtaManager = ({
             target="_blank"
             rel="noopener noreferrer"
           >
-            דיווח למרכז משא״ן 360
+            דיווח למרכז משא״ן 1
           </a>
         </div>
       </section>

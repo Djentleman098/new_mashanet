@@ -1,3 +1,4 @@
+import { copyLink } from '../../utils/copyLink';
 import React, { useState } from 'react';
 import { Eye, Download, Check, Link2 } from 'lucide-react';
 import { PdfPreviewModal } from '../modals/PdfPreviewModal';
@@ -43,9 +44,9 @@ export const SlimDocumentRow = ({
     setTimeout(() => setDownloaded(false), 2000);
   };
 
-  const handleCopyLinkClick = () => {
+  const handleCopyLinkClick = async () => {
     if (!shareUrl) return;
-    navigator.clipboard?.writeText(shareUrl).catch(() => {});
+    if (!(await copyLink(shareUrl))) return;
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2200);
   };

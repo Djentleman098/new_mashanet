@@ -42,7 +42,7 @@ export const Mashan360Widget = () => {
     <section
       className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden"
       dir="rtl"
-      aria-label="פנייה למרכז משא״ן 360"
+      aria-label="פנייה למרכז משא״ן 1"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
         {/* Right Column: Official Mashan 360 Intro & Direct WhatsApp */}
@@ -57,13 +57,13 @@ export const Mashan360Widget = () => {
                 מוקד השירות והמענה החילי
               </span>
               <h2 className="text-2xl sm:text-3xl font-bold font-serif text-white">
-                פנייה למרכז משא״ן 360
+                פנייה למרכז משא״ן 1
               </h2>
             </div>
 
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
               יש לכם שאלה על פקודה או נוהל, תקלה שלא מצאתם לה מענה, מסמך חסר או הצעה לשיפור?
-              צוות מרכז משא״ן 360 מרכז את כלל הפניות ומעניק מענה ישיר ומהיר לסגלי החיל ולמשרתים.
+              צוות מרכז משא״ן 1 מרכז את כלל הפניות ומעניק מענה ישיר ומהיר לסגלי החיל ולמשרתים.
             </p>
 
             <div className="pt-2 space-y-2 text-xs text-slate-200">
@@ -94,17 +94,17 @@ export const Mashan360Widget = () => {
         {/* Left Column: Direct Structured Inquiry Form */}
         <div className="lg:col-span-7 p-6 sm:p-8 bg-white">
           <h3 className="text-lg font-bold text-[#0f1c3c] font-serif mb-1">
-            טופס פנייה מקוון למרכז משא״ן 360
+            טופס פנייה מקוון למרכז משא״ן 1
           </h3>
           <p className="text-xs text-slate-500 mb-5">
-            מלאו את פרטי הפנייה והיא תועבר ישירות לנציג המקצועי הרלוונטי במרכז משא״ן 360.
+            מלאו את פרטי הפנייה והיא תועבר ישירות לנציג המקצועי הרלוונטי במרכז משא״ן 1.
           </p>
 
           {submittedTicket ? (
             <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-3">
               <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
               <h4 className="text-base font-bold text-emerald-900">
-                הפנייה למרכז משא״ן 360 נקלטה בהצלחה
+                הפנייה למרכז משא״ן 1 נקלטה בהצלחה
               </h4>
               <p className="text-xs text-emerald-800">
                 תודה {submittedTicket.fullName}, הפנייה בנושא "{submittedTicket.topic}" הועברה לטיפול המוקד.

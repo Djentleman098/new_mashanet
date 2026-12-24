@@ -1,4 +1,7 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { DeferredImage } from './DeferredImage';
+import { useTablePage } from '../../api/useTablePage';
+import { PageControls } from './PageControls';
+import React, { useState, useMemo } from 'react';
 import {
   Plus,
   Trash2,
@@ -129,60 +132,60 @@ function serializeFormData(columns, formData) {
   return payload;
 }
 
-function getComparableValue(col, item) {
-  const rawVal = item[col.key];
-  if (rawVal === null || rawVal === undefined || rawVal === '') return null;
-
-  if (col.type === 'number') {
-    const n = Number(rawVal);
-    return Number.isNaN(n) ? null : n;
-  }
-
-  if (col.type === 'date' || col.type === 'datetime') {
-    const ms = new Date(rawVal).getTime();
-    return Number.isNaN(ms) ? null : ms;
-  }
-
-  if (col.type === 'boolean') {
-    return rawVal !== false ? 1 : 0;
-  }
-
-  if (col.type === 'select' && col.options) {
-    const matched = col.options.find((o) => o.value === rawVal);
-    return String(matched?.label || rawVal);
-  }
-
-  if (col.type === 'multiselect' && col.options) {
-    const ids = Array.isArray(rawVal) ? rawVal : [];
-    if (ids.length === 0) return null;
-    return col.options
-      .filter((o) => ids.includes(o.value))
-      .map((o) => o.label)
-      .join(', ');
-  }
-
-  if (col.type === 'file' || col.type === 'image') {
-    return String(rawVal).split('/').pop() || String(rawVal);
-  }
-
-  return String(rawVal);
-}
-
 export const GenericTableManager = ({
   entity,
   title,
   subtitle,
   icon,
-  columns = [],
+  columns: definitions = [],
   canAdd = true,
   canEdit = true,
   canDelete = true,
-  onItemChanged,
 }) => {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortConfig, setSortConfig] = useState(null); // { key, direction: 'asc' | 'desc' }
+  const data = useTablePage(entity, searchTerm);
+  const { items, loading, sortConfig, sortBy, reload } = data;
+  const columns = useMemo(() => {
+    const {
+      role: roles, categories, subjects, domains, document_types: documentTypes,
+      reference_types: referenceTypes, units, gallery_subjects: gallerySubjects,
+      moreshet_periods: moreshetPeriods,
+    } = data.lookups;
+    const choices = {
+      roles: (roles || []).map((r) => ({ value: r.uuid, label: r.role })),
+      categories: (categories || []).map((c) => ({ value: c.uuid, label: c.title })),
+      subjects: (subjects || []).map((s) => ({ value: s.uuid, label: s.title })),
+      domains: (domains || []).map((d) => ({ value: d.uuid, label: d.title })),
+      documentTypes: (documentTypes || []).map((dt) => ({ value: dt.uuid, label: dt.title })),
+      referenceTypes: (referenceTypes || []).map((rt) => ({ value: rt.uuid, label: rt.title })),
+      unitNames: (units || []).map((u) => ({
+        value: u.uuid,
+        label: `${u.unit_code ? `[${u.unit_code}] ` : ''}${u.unit}`,
+      })),
+      unitOptions: (units || []).map((u) => ({
+        value: u.uuid,
+        label: `${u.unit_code ? `[${u.unit_code}] ` : ''}${u.unit}${u.pkd ? ` (${u.pkd}${u.ugd ? ` / ${u.ugd}` : ''}${u.htv ? ` / ${u.htv}` : ''})` : ''}`,
+        unit: u.unit,
+        pkd: u.pkd,
+        ugd: u.ugd,
+        htv: u.htv,
+        unit_code: u.unit_code,
+      })),
+      gallerySubjects: (gallerySubjects || []).map((s) => ({ value: s.uuid, label: s.title })),
+      moreshetPeriods: (moreshetPeriods || []).map((p) => ({
+        value: p.period_key || p.uuid,
+        label: p.title,
+      })),
+    };
+    return definitions.map(col => {
+      // Some installations use active_until for the end of an update.
+      if (entity === 'updates' && col.key === 'active_to' &&
+          !data.sortable?.includes('active_to') && data.sortable?.includes('active_until')) {
+        return { ...col, key: 'active_until' };
+      }
+      return col.lookup ? { ...col, options: choices[col.lookup] || [] } : col;
+    });
+  }, [definitions, data.lookups, entity, data.sortable]);
   const [isAdding, setIsAdding] = useState(false);
   const [newFormData, setNewFormData] = useState(() => buildInitialFormData(columns));
   const [editingUuid, setEditingUuid] = useState(null);
@@ -209,102 +212,19 @@ export const GenericTableManager = ({
   const [isImportingExcel, setIsImportingExcel] = useState(false);
   const [excelImportResult, setExcelImportResult] = useState(null);
 
+  function mutationMessage(error, fallback) {
+    if (entity === 'navigation_tabs') {
+      if (error.response?.status === 409) return 'טבלת הניווט אינה זמינה במסד הנתונים הפעיל. לא בוצע שינוי.';
+      if (error.response?.status === 403) return 'למשתמש אין הרשאה לשנות את תפריט הניווט.';
+      if (error.response?.status === 404) return 'בדקו שהשרת תומך בטבלת הניווט ושהרשומה קיימת.';
+    }
+    return error.message || fallback;
+  }
+
   const visibleColumns = useMemo(
     () => columns.filter((c) => !c.hideInTable),
     [columns]
   );
-
-  // איפוס מצבים בעת מעבר בין טבלאות שונות
-  useEffect(() => {
-    setIsAdding(false);
-    setIsBatchAdding(false);
-    setBatchFiles([]);
-    setBatchDescription('');
-    setBatchSubjectUuid('');
-    setBatchImageDate('');
-    setBatchUploading(false);
-    setIsImportingExcel(false);
-    setExcelImportResult(null);
-    setEditingUuid(null);
-    setConfirmDeleteUuid(null);
-    setSearchTerm('');
-    setSortConfig(null);
-    setErrorMsg(null);
-    setUploadingKeys({});
-    setUploadedFileMetaByKey({});
-    setDurationHelperState({ amount: '', unit: 'hours' });
-    setNewFormData(buildInitialFormData(columns));
-  }, [entity]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // טעינת רשומות מהשרת באמצעות api.crud.list
-  const fetchItems = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const data = await api.crud.list(entity);
-      setItems(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setErrorMsg(err?.message || 'שגיאה בטעינת הנתונים מהשרת');
-    } finally {
-      setLoading(false);
-    }
-  }, [entity]);
-
-  useEffect(() => {
-    fetchItems();
-  }, [fetchItems]);
-
-  const handleSortToggle = (key) => {
-    setSortConfig((prev) => {
-      if (!prev || prev.key !== key) return { key, direction: 'asc' };
-      if (prev.direction === 'asc') return { key, direction: 'desc' };
-      return null;
-    });
-  };
-
-  const filteredItems = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((item) =>
-      columns.some((col) => {
-        const val = item[col.key];
-        if (val == null) return false;
-        if (col.type === 'select' && col.options) {
-          const matched = col.options.find((o) => o.value === val);
-          if (matched && matched.label.toLowerCase().includes(q)) return true;
-        }
-        if (col.type === 'multiselect' && Array.isArray(val) && col.options) {
-          const labels = col.options
-            .filter((o) => val.includes(o.value))
-            .map((o) => o.label.toLowerCase());
-          if (labels.some((lbl) => lbl.includes(q))) return true;
-        }
-        return String(val).toLowerCase().includes(q);
-      })
-    );
-  }, [items, searchTerm, columns]);
-
-  const sortedItems = useMemo(() => {
-    if (!sortConfig) return filteredItems;
-    const col = columns.find((c) => c.key === sortConfig.key);
-    if (!col) return filteredItems;
-    const dir = sortConfig.direction === 'asc' ? 1 : -1;
-
-    return [...filteredItems].sort((a, b) => {
-      const va = getComparableValue(col, a);
-      const vb = getComparableValue(col, b);
-
-      if (va === null && vb === null) return 0;
-      if (va === null) return 1;
-      if (vb === null) return -1;
-
-      if (typeof va === 'number' && typeof vb === 'number') {
-        return (va - vb) * dir;
-      }
-
-      return String(va).localeCompare(String(vb), 'he', { numeric: true }) * dir;
-    });
-  }, [filteredItems, sortConfig, columns]);
 
   // יצירת רשומה חדשה
   const handleCreate = async (e) => {
@@ -333,10 +253,9 @@ export const GenericTableManager = ({
       setUploadedFileMetaByKey({});
       setDurationHelperState({ amount: '', unit: 'hours' });
       setNewFormData(buildInitialFormData(columns));
-      await fetchItems();
-      onItemChanged?.();
+      reload();
     } catch (err) {
-      setErrorMsg(err?.message || 'שגיאה בשמירת הרשומה');
+      setErrorMsg(mutationMessage(err, 'שגיאה בשמירת הרשומה'));
     }
   };
 
@@ -350,10 +269,9 @@ export const GenericTableManager = ({
       setEditingUuid(null);
       setUploadedFileMetaByKey({});
       setDurationHelperState({ amount: '', unit: 'hours' });
-      await fetchItems();
-      onItemChanged?.();
+      reload();
     } catch (err) {
-      setErrorMsg(err?.message || 'שגיאה בעדכון הרשומה');
+      setErrorMsg(mutationMessage(err, 'שגיאה בעדכון הרשומה'));
     }
   };
 
@@ -363,10 +281,9 @@ export const GenericTableManager = ({
     try {
       await api.crud.delete(entity, uuid);
       setConfirmDeleteUuid(null);
-      await fetchItems();
-      onItemChanged?.();
+      reload();
     } catch (err) {
-      setErrorMsg(err?.message || 'שגיאה במחיקת הרשומה');
+      setErrorMsg(mutationMessage(err, 'שגיאה במחיקת הרשומה'));
     }
   };
 
@@ -409,8 +326,7 @@ export const GenericTableManager = ({
       setBatchDescription('');
       setBatchSubjectUuid('');
       setBatchImageDate('');
-      await fetchItems();
-      onItemChanged?.();
+      reload();
     } catch (err) {
       setErrorMsg(err?.message || 'שגיאה בהעלאת התמונות במסה');
     } finally {
@@ -425,7 +341,7 @@ export const GenericTableManager = ({
     try {
       const uploaded = await api.file.upload(file, {
         entity,
-        entity_uuid: entityUuid || undefined,
+        entity_uuid: col.key === 'file_path' ? (entityUuid || undefined) : undefined,
       });
       setUploadedFileMetaByKey((prev) => ({
         ...prev,
@@ -461,8 +377,7 @@ export const GenericTableManager = ({
     try {
       const res = await api.crud.importLeagueScoresExcel(file);
       setExcelImportResult(res);
-      await fetchItems();
-      onItemChanged?.();
+      reload();
     } catch (err) {
       setErrorMsg(err?.response?.data?.detail || err?.message || 'שגיאה בייבוא קובץ האקסל');
     } finally {
@@ -618,7 +533,7 @@ export const GenericTableManager = ({
             {val && (
               <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 max-w-[200px]">
                 {isImage && previewUrl ? (
-                  <img
+                  <DeferredImage
                     src={previewUrl}
                     alt={col.label}
                     className="w-5 h-5 rounded object-cover shrink-0 border border-slate-300"
@@ -814,7 +729,7 @@ export const GenericTableManager = ({
       const fileName = String(rawVal).split('/').pop();
       return (
         <div className="inline-flex items-center gap-2 max-w-[180px]">
-          <img
+          <DeferredImage
             src={previewUrl}
             alt={item.title || col.label}
             className="w-7 h-7 rounded-md object-cover border border-slate-200 bg-slate-100 shrink-0"
@@ -883,7 +798,7 @@ export const GenericTableManager = ({
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-sm sm:text-base text-[#08223A]">{title}</h3>
               <span className="text-[11px] bg-[#0f1c3c] text-[#e2c27a] px-2.5 py-0.5 rounded-full font-bold">
-                {items.length}
+                {data.total}
               </span>
             </div>
             {subtitle && (
@@ -897,7 +812,7 @@ export const GenericTableManager = ({
           <div className="relative flex items-center">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 pointer-events-none" />
             <input
-              type="search"
+              type="search" maxLength={200}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="חיפוש מהיר בטבלה..."
@@ -906,7 +821,7 @@ export const GenericTableManager = ({
             />
           </div>
 
-          {entity === 'gallery_images' && canAdd && (
+          {entity === 'gallery_images' && canAdd && !loading && !data.failure && (
             <button
               type="button"
               onClick={() => {
@@ -938,7 +853,7 @@ export const GenericTableManager = ({
             </label>
           )}
 
-          {canAdd && (
+          {canAdd && !loading && !data.failure && (
             <button
               type="button"
               onClick={() => {
@@ -1149,6 +1064,7 @@ export const GenericTableManager = ({
         </form>
       )}
 
+      <PageControls data={data} />
       {/* טבלת נתונים */}
       {loading ? (
         <div className="py-10 flex items-center justify-center text-slate-400 gap-2 text-xs">
@@ -1166,7 +1082,8 @@ export const GenericTableManager = ({
                     <th key={col.key} className="font-bold whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => handleSortToggle(col.key)}
+                        disabled={data.sortable && !data.sortable.includes(col.key)}
+                        onClick={() => sortBy(col.key)}
                         className="inline-flex items-center gap-1.5 hover:text-[#8c6b1f] cursor-pointer transition-colors font-bold"
                         title={`מיון לפי ${col.label}`}
                       >
@@ -1190,7 +1107,7 @@ export const GenericTableManager = ({
               </tr>
             </thead>
             <tbody>
-              {sortedItems.map((item) => {
+              {items.map((item) => {
                 const isEditingThis = editingUuid === item.uuid;
                 const isConfirmingDelete = confirmDeleteUuid === item.uuid;
 
@@ -1308,7 +1225,7 @@ export const GenericTableManager = ({
                 );
               })}
 
-              {sortedItems.length === 0 && (
+              {!data.failure && items.length === 0 && (
                 <tr>
                   <td
                     colSpan={visibleColumns.length + (canEdit || canDelete ? 1 : 0)}

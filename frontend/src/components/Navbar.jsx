@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { User } from 'lucide-react';
 
 export const Navbar = ({
@@ -9,6 +10,7 @@ export const Navbar = ({
 }) => {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [hoverMenu, setHoverMenu] = useState(null); // { item, left, top }
+  const [userTooltip, setUserTooltip] = useState(null); // { left, top }
   const hoverTimerRef = React.useRef(null);
 
   const canAccessAdmin = Boolean(
@@ -186,24 +188,72 @@ export const Navbar = ({
 
         {/* Current Logged-in Real Windows User Display */}
         <div
-          className="ms-3 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-[#e2c27a] text-xs shrink-0 select-none"
-          title={`משתמש Windows מחובר: ${currentUser?.username || 'אורח'}`}
+          onMouseEnter={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const width = 230;
+            const left = Math.max(12, Math.min(window.innerWidth - width - 12, rect.left));
+            setUserTooltip({
+              top: rect.bottom + 6,
+              left,
+            });
+          }}
+          onMouseLeave={() => setUserTooltip(null)}
+          className="ms-3 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-[#e2c27a] text-xs shrink-0 select-none cursor-pointer transition-colors"
+          title={`משתמש: ${(currentUser?.details?.full_name !== 'N/A' && currentUser?.details?.full_name) || currentUser?.username || 'אורח'}\nשם משתמש: ${currentUser?.username || 'אורח'}\nתפקיד: ${currentUser?.roles?.join(', ') || (currentUser?.is_admin ? 'מנהלן' : 'ללא תפקיד')}`}
         >
-          <User className="w-3.5 h-3.5 text-[#c9a24a]" />
-          <span className="font-mono text-[11.5px] text-white font-medium">
-            <bdi dir="ltr">{currentUser?.username || 'אורח'}</bdi>
+          <User className="w-3.5 h-3.5 text-[#c9a24a] shrink-0" />
+          <span className="font-mono text-[11.5px] text-white font-medium max-w-[85px] sm:max-w-[110px] truncate">
+            <bdi dir="auto">{(currentUser?.details?.full_name !== 'N/A' && currentUser?.details?.full_name) || currentUser?.username || 'אורח'}</bdi>
           </span>
           {currentUser?.is_admin ? (
-            <span className="text-[9.5px] px-1.5 py-0.2 rounded bg-[#c9a24a] text-[#0f1c3c] font-bold">
+            <span className="text-[9px] px-1.5 py-0.2 rounded bg-[#c9a24a] text-[#0f1c3c] font-bold shrink-0">
               מנהלן
             </span>
           ) : currentUser?.roles?.length > 0 ? (
-            <span className="text-[9.5px] px-1.5 py-0.2 rounded bg-white/15 text-[#e2c27a] font-semibold border border-[#c9a24a]/30">
+            <span className="text-[9px] px-1.5 py-0.2 rounded bg-white/15 text-[#e2c27a] font-semibold border border-[#c9a24a]/30 max-w-[70px] truncate shrink-0">
               {currentUser.roles[0]}
             </span>
           ) : null}
         </div>
       </div>
+
+      {/* Floating User Details Popover via Portal (Rendered directly on document.body, outside navbar track) */}
+      {userTooltip && typeof document !== 'undefined' && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            top: `${userTooltip.top}px`,
+            left: `${userTooltip.left}px`,
+            zIndex: 99999,
+          }}
+          className="bg-[#0F1C3C] border border-[#c9a24a]/85 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-3.5 text-right space-y-1.5 min-w-[220px] max-w-[300px] pointer-events-none backdrop-blur-xl animate-in fade-in duration-150"
+          dir="rtl"
+        >
+          <div className="text-[11px] font-bold text-[#b8902f] border-b border-white/10 pb-1 flex items-center justify-between">
+            <span>פרטי משתמש מחובר</span>
+            {currentUser?.is_admin && (
+              <span className="text-[9.5px] px-1.5 py-0.2 rounded bg-[#c9a24a] text-[#0f1c3c] font-bold">
+                מנהלן
+              </span>
+            )}
+          </div>
+          <div className="text-xs font-bold text-white font-serif leading-tight">
+            {(currentUser?.details?.full_name !== 'N/A' && currentUser?.details?.full_name) || currentUser?.username || 'אורח'}
+          </div>
+          <div className="text-[11px] text-slate-300 font-mono" dir="ltr">
+            @{currentUser?.username || 'guest'}
+          </div>
+          {currentUser?.roles?.length > 0 && (
+            <div className="pt-1.5 border-t border-white/10 flex items-start gap-1.5 text-xs">
+              <span className="text-[10.5px] text-[#e2c27a] font-semibold shrink-0">תפקיד מלא:</span>
+              <span className="text-[11.5px] text-slate-200 font-bold leading-snug">
+                {currentUser.roles.join(', ')}
+              </span>
+            </div>
+          )}
+        </div>,
+        document.body
+      )}
 
       {/* Floating Dropdown for items with sub-items (e.g. Moreshet) */}
       {hoverMenu && hoverMenu.item?.subItems && (

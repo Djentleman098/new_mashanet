@@ -1,10 +1,12 @@
 from fastapi import APIRouter, HTTPException, Request
 from src.config import SCREEN_MAP, TABLES
 from src.services.crud import db_fetch
+from src.services.page_reads import router as page_router
 from src.services.auth import verify_permission, current_username
 from src.db.database import get_db_connection
 
 router = APIRouter(prefix='/api/loader', tags=['Screen Loader'])
+router.include_router(page_router)
 
 
 def get_screen_data(screen_id: str, username: str):

@@ -111,12 +111,11 @@ def get_searchable_file_text(file_path_str: str) -> str:
     if not any(lower_path.endswith(ext) for ext in text_extensions):
         return ''
 
-    candidates = [
-        Path(file_path_str),
-        Path(FILES_PATH) / Path(file_path_str).name,
-        ROOT / 'db' / 'files' / Path(file_path_str).name,
-        ROOT / file_path_str.lstrip('/\\'),
-    ]
+    folder = Path(FILES_PATH).resolve()
+    candidate = (folder / Path(file_path_str).name).resolve()
+    if candidate.parent != folder:
+        return ''
+    candidates = [candidate]
 
     for p in candidates:
         if p.is_file():
@@ -415,7 +414,7 @@ def search_gallery_table(conn, query_words, norm_query):
             'uuid': str(uuid),
             'title': title_str or f"תמונה בגלריה ({sub_str})",
             'description': desc_str or sub_str,
-            'entity': 'גלריית הווי',
+            'entity': 'גלריה',
             'badge': sub_str or 'גלריה',
             'view': 'gallery',
             'source_table': 'gallery_images',
@@ -529,6 +528,7 @@ def global_search(request: Request, q: str = '', limit: int = 50):
     Returns both dictionary and list access to guarantee client compatibility.
     """
     username = current_username(request)
+    verify_permission(username, 'get', 'search')
     results = build_search_response(q, username, limit)
 
     return {

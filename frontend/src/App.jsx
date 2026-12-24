@@ -1,31 +1,30 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Bell, ArrowDown, BookOpen, Flame, Users, Images } from 'lucide-react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 
 // מעטפת ניווט, פוטר ולוח עדכונים ממוקד הקשר
 import { Navbar } from './components/Navbar';
-import { HeroBanner } from './components/HeroBanner';
 import { Footer } from './components/Footer';
 import { api } from './api/axiosClient';
 
-// עמודי המערכת מתיקיית pages
-import { HomePage } from './pages/HomePage';
-import { TorahPage } from './pages/TorahPage';
-import { AsmachtaPage } from './pages/AsmachtaPage';
-import { MaarachotPage } from './pages/MaarachotPage';
-import { BikoretPage } from './pages/BikoretPage';
-import { TachkirimPage } from './pages/TachkirimPage';
-import { KoadPage } from './pages/KoadPage';
-import { HatmaaPage } from './pages/HatmaaPage';
-import { MoreshetPage } from './pages/MoreshetPage';
-import { MoreshetBookPage } from './pages/MoreshetBookPage';
-import { YizkorPage } from './pages/YizkorPage';
-import { SegalPage } from './pages/SegalPage';
-import { GalleryPage } from './pages/GalleryPage';
-import { TacharutPage } from './pages/TacharutPage';
-import { ContactPage } from './pages/ContactPage';
-import { AdminPage } from './pages/AdminPage';
-import { UnderConstructionPage } from './pages/UnderConstructionPage';
 import { BranchChatWidget } from './components/home/BranchChatWidget';
+
+// עמודי המערכת מתיקיית pages
+const HomePage = lazy(() => import('./pages/HomePage').then(m => ({ default: m.HomePage })));
+const HeroBanner = lazy(() => import('./components/HeroBanner').then(m => ({ default: m.HeroBanner })));
+const TorahPage = lazy(() => import('./pages/TorahPage').then(m => ({ default: m.TorahPage })));
+const AsmachtaPage = lazy(() => import('./pages/AsmachtaPage').then(m => ({ default: m.AsmachtaPage })));
+const MaarachotPage = lazy(() => import('./pages/MaarachotPage').then(m => ({ default: m.MaarachotPage })));
+const BikoretPage = lazy(() => import('./pages/BikoretPage').then(m => ({ default: m.BikoretPage })));
+const TachkirimPage = lazy(() => import('./pages/TachkirimPage').then(m => ({ default: m.TachkirimPage })));
+const KoadPage = lazy(() => import('./pages/KoadPage').then(m => ({ default: m.KoadPage })));
+const HatmaaPage = lazy(() => import('./pages/HatmaaPage').then(m => ({ default: m.HatmaaPage })));
+const MoreshetPage = lazy(() => import('./pages/MoreshetPage').then(m => ({ default: m.MoreshetPage })));
+const MoreshetBookPage = lazy(() => import('./pages/MoreshetBookPage').then(m => ({ default: m.MoreshetBookPage })));
+const YizkorPage = lazy(() => import('./pages/YizkorPage').then(m => ({ default: m.YizkorPage })));
+const SegalPage = lazy(() => import('./pages/SegalPage').then(m => ({ default: m.SegalPage })));
+const GalleryPage = lazy(() => import('./pages/GalleryPage').then(m => ({ default: m.GalleryPage })));
+const TacharutPage = lazy(() => import('./pages/TacharutPage').then(m => ({ default: m.TacharutPage })));
+const ContactPage = lazy(() => import('./pages/ContactPage').then(m => ({ default: m.ContactPage })));
+const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
 
 const VIEW_TO_CONTEXT = {
   koad: 'commander',
@@ -124,11 +123,33 @@ export default function App() {
     }
   }, [currentUser, currentView, canAccessAdmin]);
 
+  // Keep deep links valid, including navigation away from an opened document.
+  const [routeVersion, setRouteVersion] = useState(0);
+  useEffect(() => {
+    const restore = () => {
+      const route = getInitialRouteState();
+      setCurrentView(route.view);
+      setMaarachotState({ tab: route.tab, cat: route.cat, incidentId: route.incident });
+      setRouteVersion(v => v + 1);
+    };
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, []);
+
   const handleNavigate = (view, targetSectionId = null, options = {}) => {
     if (view === 'admin' && currentUser && !canAccessAdmin) {
       return;
     }
 
+    const next = new URL(window.location.pathname, window.location.origin);
+    if (view !== 'home') next.searchParams.set('view', view === 'asmachta' ? 'maarachot' : view);
+    if (view === 'maarachot' || view === 'asmachta') {
+      next.searchParams.set('tab', view === 'asmachta' ? 'incidents' : options.tab || 'versions');
+      if (options.cat) next.searchParams.set('cat', options.cat);
+      if (options.incidentId) next.searchParams.set('incident', options.incidentId);
+    }
+    if (next.href !== window.location.href) window.history.pushState({}, '', next);
+    setRouteVersion(v => v + 1);
     if (view === 'maarachot') {
       setMaarachotState({
         tab: options.tab || 'versions',
@@ -163,14 +184,17 @@ export default function App() {
 
       {/* באנר חיפוש ראשי עם במת תלת-ממד - מופיע במסך הראשי בלבד */}
       {currentView === 'home' && (
-        <HeroBanner onSelectSearchResult={handleNavigate} />
+        <Suspense fallback={<div className="min-h-[220px]" aria-hidden="true" />}>
+          <HeroBanner onSelectSearchResult={handleNavigate} />
+        </Suspense>
       )}
 
       {/* תוכן העמוד הנבחר + קומפוננטת עדכונים בצד ימין בעמודים המורשים בלבד */}
       <main className="flex-1 w-full bg-[#fbfaf6] relative">
+        <Suspense key={routeVersion} fallback={<p role="status" className="p-6 text-center">טוען עמוד…</p>}>
         {currentView === 'admin' ? (
           <div className="max-w-[1240px] mx-auto px-2 sm:px-4 lg:px-6 py-6">
-            <AdminPage />
+            {canAccessAdmin ? <AdminPage currentUser={currentUser} /> : <p role="status">בודק הרשאות…</p>}
           </div>
         ) : (
           <div className="max-w-[1240px] mx-auto px-2 sm:px-4 lg:px-6 py-4">
@@ -199,13 +223,14 @@ export default function App() {
             </div>
           </div>
         )}
+        </Suspense>
       </main>
 
       {/* פוטר המערכת האותנטי */}
       <Footer onNavigate={handleNavigate} />
 
-      {/* צ׳אט הענפים והמבזקים בפינה הימנית התחתונה - זמין בכלל המסכים ופתוח במסכים הרלוונטיים */}
-      {currentView !== 'admin' && (
+      {/* צ׳אט הענפים והמבזקים בפינה הימנית התחתונה - מוצג במסך הבית בלבד */}
+      {currentView === 'home' && (
         <BranchChatWidget
           onNavigate={handleNavigate}
           currentView={currentView}

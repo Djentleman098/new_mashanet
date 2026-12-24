@@ -1,3 +1,4 @@
+import { DeferredImage } from '../common/DeferredImage';
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api/axiosClient';
 
@@ -29,7 +30,7 @@ const TamaraBadge = () => (
       boxShadow: '0 0 0 1px rgba(15, 28, 60, 0.2), 0 4px 10px -2px rgba(12, 21, 48, 0.4)',
     }}
   >
-    <img
+    <DeferredImage
       src="/img/tamara.jpeg"
       alt="תמרה"
       className="w-full h-full object-cover rounded-full"
@@ -45,7 +46,7 @@ const DEFAULT_CONTACT_ITEMS = [
     subtitle: '054-434-7547',
     icon: 'whatsapp',
     clickable: true,
-    link_url: 'https://wa.me/972544347547',
+    link_url: '',
   },
   {
     key: 'tamara_support',
@@ -61,7 +62,7 @@ const DEFAULT_CONTACT_ITEMS = [
     subtitle: '',
     icon: 'instagram',
     clickable: true,
-    link_url: 'https://instagram.com/MAHSAN_IDF',
+    link_url: '',
   },
   {
     key: 'tiktok',
@@ -69,7 +70,7 @@ const DEFAULT_CONTACT_ITEMS = [
     subtitle: '',
     icon: 'tiktok',
     clickable: true,
-    link_url: 'https://tiktok.com/@mashan_idf',
+    link_url: '',
   },
   {
     key: 'facebook',
@@ -77,7 +78,7 @@ const DEFAULT_CONTACT_ITEMS = [
     subtitle: '',
     icon: 'facebook',
     clickable: true,
-    link_url: 'https://facebook.com',
+    link_url: '',
   },
   {
     key: 'tamara_guidance',
@@ -89,69 +90,80 @@ const DEFAULT_CONTACT_ITEMS = [
   },
 ];
 
+function contactUrl(row) {
+  if (!row.clickable) return '';
+  const raw = row.link_url?.trim() || (row.email ? `mailto:${row.email}`
+    : row.phone_number ? `tel:${row.phone_number}` : '');
+  if (!raw) return '';
+  try {
+    const url = new URL(raw, window.location.href);
+    return ['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol) ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function contactCard(row, fallback = {}) {
+  return {
+    ...fallback,
+    ...row,
+    title: row.title || fallback.title,
+    subtitle: row.subtitle ?? row.phone_number ?? fallback.subtitle ?? '',
+    icon: row.icon || fallback.icon || row.category || 'link',
+    order: Number(row.order_ ?? row.order ?? 99),
+    href: contactUrl(row),
+  };
+}
+
+function mergeContacts(rows) {
+  const used = new Set();
+  const fixed = {};
+  const aliases = { tamara_support: ['monitor', 'tamara'], tamara_guidance: ['email'] };
+  for (const item of DEFAULT_CONTACT_ITEMS) {
+    const available = rows.filter(row => !used.has(row));
+    const match = available.find(row => row.category === item.key)
+      || available.find(row => aliases[item.key]?.includes(row.category))
+      || available.find(row => row.title?.includes(item.title))
+      || available.find(row => !row.category && (
+        (item.key === 'tamara_support' && /תקלות|תמרה/.test(row.title)) ||
+        (item.key === 'tamara_guidance' && row.title?.includes('הדרכה'))
+      ));
+    if (match) used.add(match);
+    if (match?.active !== false) fixed[item.key] = contactCard(match || item, item);
+  }
+  const extra = rows.filter(row => row.uuid && !used.has(row) && row.active !== false)
+    .map(row => contactCard(row))
+    .sort((a, b) => a.order - b.order);
+  return { fixed, extra };
+}
+
+function ContactCard({ item, className, children }) {
+  if (!item) return null;
+  if (!item.href) return <div className={className}>{children}</div>;
+  const external = /^https?:/i.test(item.href);
+  return (
+    <a href={item.href} target={external ? '_blank' : undefined}
+      rel={external ? 'noopener noreferrer' : undefined}
+      className={`${className} cursor-pointer hover:opacity-90`}>
+      {children}
+    </a>
+  );
+}
+
 export const StandAtYourServiceBoard = () => {
-  const [items, setItems] = useState(DEFAULT_CONTACT_ITEMS);
+  const [{ fixed, extra: extraItems }, setContacts] = useState(() => mergeContacts([]));
 
   useEffect(() => {
     let mounted = true;
-    (async () => {
-      try {
-        const fetched = await api.crud.list('contact');
-        if (mounted && Array.isArray(fetched) && fetched.length > 0) {
-          // מיזוג הגדרות השרת לפי מפתח/כותרת
-          const merged = DEFAULT_CONTACT_ITEMS.map((def) => {
-            const match = fetched.find(
-              (f) =>
-                (f.category === def.key || f.title?.includes(def.title) || f.title === def.title ||
-                 (def.key === 'tamara_support' && (f.title?.includes('תקלות') || f.title?.includes('תמרה') || f.category === 'monitor')) ||
-                 (def.key === 'tamara_guidance' && (f.title?.includes('הדרכה') || f.category === 'email'))) &&
-                f.active !== false
-            );
-            if (match) {
-              return {
-                ...def,
-                title: match.title || def.title,
-                subtitle: match.subtitle !== undefined && match.subtitle !== null ? match.subtitle : def.subtitle,
-                clickable: Boolean(match.clickable),
-                link_url: match.link_url || (match.email ? `mailto:${match.email}` : def.link_url),
-                email: match.email || def.email,
-                icon: match.icon || def.icon,
-              };
-            }
-            return def;
-          });
-          setItems(merged);
-        }
-      } catch (e) {
-        // במידה וטבלת contact ריקה, נשארים עם ברירת המחדל האותנטית
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
+    api.crud.list('contact').then(rows => {
+      if (mounted && Array.isArray(rows)) setContacts(mergeContacts(rows));
+    }).catch(() => { /* Keep the built-in contact cards if the service is unavailable. */ });
+    return () => { mounted = false; };
   }, []);
 
-  const handleClick = (item) => {
-    if (!item || !item.clickable) return;
-    if (item.link_url) {
-      if (item.link_url.startsWith('mailto:')) {
-        window.location.href = item.link_url;
-      } else {
-        window.open(item.link_url, '_blank', 'noopener,noreferrer');
-      }
-    } else if (item.email) {
-      window.location.href = `mailto:${item.email}`;
-    }
-  };
-
-  const getItem = (key) => items.find((i) => i.key === key) || DEFAULT_CONTACT_ITEMS.find((i) => i.key === key);
-
-  const itemWhatsapp = getItem('whatsapp');
-  const itemTamaraSupport = getItem('tamara_support') || getItem('tamara') || getItem('monitor');
-  const itemInstagram = getItem('instagram');
-  const itemTiktok = getItem('tiktok');
-  const itemFacebook = getItem('facebook');
-  const itemTamaraGuidance = getItem('tamara_guidance') || getItem('email');
+  const { whatsapp: itemWhatsapp, tamara_support: itemTamaraSupport,
+    instagram: itemInstagram, tiktok: itemTiktok, facebook: itemFacebook,
+    tamara_guidance: itemTamaraGuidance } = fixed;
 
   const renderBadgeIcon = (iconType) => {
     switch (iconType) {
@@ -202,6 +214,20 @@ export const StandAtYourServiceBoard = () => {
             <path d="M3.5 6.5l8.5 6.5 8.5-6.5" />
           </svg>
         );
+      case 'phone':
+        return (
+          <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+          </svg>
+        );
+      case 'link':
+      case 'external':
+        return (
+          <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+          </svg>
+        );
       case 'support360':
       default:
         return (
@@ -223,7 +249,7 @@ export const StandAtYourServiceBoard = () => {
     >
       {/* Embossed Watermark on the left side */}
       <div className="absolute left-0 top-0 bottom-0 w-72 sm:w-96 pointer-events-none opacity-[0.045] flex items-center justify-start overflow-hidden">
-        <img
+        <DeferredImage
           src="/img/hr-corps-outline.png"
           alt=""
           className="w-full h-auto object-contain -translate-x-10 scale-110"
@@ -265,19 +291,14 @@ export const StandAtYourServiceBoard = () => {
       {/* Content Stack */}
       <div className="max-w-3xl mx-auto relative z-10 space-y-6 sm:space-y-7">
         {/* Row 1: תמיכה ושירות בדיגיטל (ימין) + תמיכה בתקלות מערכת (שמאל) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-0 items-start relative">
-          <div
+        <div className={itemWhatsapp && itemTamaraSupport ? 'grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-0 items-start relative' : 'flex justify-center'}>
+          {itemWhatsapp && itemTamaraSupport && (<div
             className="hidden sm:block absolute top-2 bottom-2 left-1/2 -translate-x-1/2 w-[1.5px] bg-[#C9A24A]/55"
             aria-hidden="true"
-          />
+          />)}
 
           {/* Item 1 (Right in RTL): תמיכה ושירות בדיגיטל */}
-          <div
-            onClick={() => handleClick(itemWhatsapp)}
-            className={`flex flex-col items-center text-center px-4 group ${
-              itemWhatsapp?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
-            }`}
-          >
+          <ContactCard item={itemWhatsapp} className="flex flex-col items-center text-center px-4 group">
             <NavyGoldBadge>{renderBadgeIcon(itemWhatsapp?.icon || 'whatsapp')}</NavyGoldBadge>
             <h2 className="mt-3 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
               {itemWhatsapp?.title || 'תמיכה ושירות בדיגיטל'}
@@ -287,15 +308,10 @@ export const StandAtYourServiceBoard = () => {
                 {itemWhatsapp.subtitle}
               </span>
             )}
-          </div>
+          </ContactCard>
 
           {/* Item 2 (Left in RTL): תמיכה בתקלות מערכת */}
-          <div
-            onClick={() => handleClick(itemTamaraSupport)}
-            className={`flex flex-col items-center text-center px-4 group ${
-              itemTamaraSupport?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
-            }`}
-          >
+          <ContactCard item={itemTamaraSupport} className="flex flex-col items-center text-center px-4 group">
             <TamaraBadge />
             <h2 className="mt-3 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
               {itemTamaraSupport?.title || 'תמיכה בתקלות מערכת'}
@@ -305,58 +321,58 @@ export const StandAtYourServiceBoard = () => {
                 {itemTamaraSupport.subtitle}
               </span>
             )}
-          </div>
+          </ContactCard>
         </div>
 
         {/* Row 2: Social Channels (Instagram, TikTok, Facebook) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-0 items-start relative">
-          <div
+        <div className={itemInstagram && itemTiktok && itemFacebook ? 'grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-0 items-start relative' : 'flex flex-wrap justify-center gap-6'}>
+          {itemInstagram && itemTiktok && itemFacebook && (<div
             className="hidden sm:block absolute top-2 bottom-2 right-1/3 w-[1.5px] bg-[#C9A24A]/55"
             aria-hidden="true"
-          />
-          <div
+          />)}
+          {itemInstagram && itemTiktok && itemFacebook && (<div
             className="hidden sm:block absolute top-2 bottom-2 right-2/3 w-[1.5px] bg-[#C9A24A]/55"
             aria-hidden="true"
-          />
+          />)}
 
           {/* Instagram */}
-          <div
-            onClick={() => handleClick(itemInstagram)}
-            className={`flex flex-col items-center text-center px-3 group ${
-              itemInstagram?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
-            }`}
-          >
+          <ContactCard item={itemInstagram} className="flex flex-col items-center text-center px-3 group">
             <NavyGoldBadge>{renderBadgeIcon(itemInstagram?.icon || 'instagram')}</NavyGoldBadge>
             <span className="mt-3 text-sm font-semibold text-[#15244E]" dir="ltr">
               {itemInstagram?.title || '@MAHSAN_IDF'}
             </span>
-          </div>
+            {itemInstagram?.subtitle && (
+              <span className="mt-0.5 text-xs sm:text-sm font-medium text-[#2A3866]">
+                {itemInstagram.subtitle}
+              </span>
+            )}
+          </ContactCard>
 
           {/* TikTok */}
-          <div
-            onClick={() => handleClick(itemTiktok)}
-            className={`flex flex-col items-center text-center px-3 group ${
-              itemTiktok?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
-            }`}
-          >
+          <ContactCard item={itemTiktok} className="flex flex-col items-center text-center px-3 group">
             <NavyGoldBadge>{renderBadgeIcon(itemTiktok?.icon || 'tiktok')}</NavyGoldBadge>
             <span className="mt-3 text-sm font-semibold text-[#15244E]" dir="ltr">
               {itemTiktok?.title || '@mashan_idf'}
             </span>
-          </div>
+            {itemTiktok?.subtitle && (
+              <span className="mt-0.5 text-xs sm:text-sm font-medium text-[#2A3866]">
+                {itemTiktok.subtitle}
+              </span>
+            )}
+          </ContactCard>
 
           {/* Facebook */}
-          <div
-            onClick={() => handleClick(itemFacebook)}
-            className={`flex flex-col items-center text-center px-3 group ${
-              itemFacebook?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
-            }`}
-          >
+          <ContactCard item={itemFacebook} className="flex flex-col items-center text-center px-3 group">
             <NavyGoldBadge>{renderBadgeIcon(itemFacebook?.icon || 'facebook')}</NavyGoldBadge>
             <span className="mt-3 text-xs sm:text-sm font-semibold text-[#15244E] leading-snug">
               {itemFacebook?.title || 'חיל משאבי האנוש | מדברים משאנית'}
             </span>
-          </div>
+            {itemFacebook?.subtitle && (
+              <span className="mt-0.5 text-xs sm:text-sm font-medium text-[#2A3866]">
+                {itemFacebook.subtitle}
+              </span>
+            )}
+          </ContactCard>
         </div>
 
         {/* Row 3: תומי עוזר המשא"ן הדיגיטלי (ימין) + QR קוד של תומי (שמאל) */}
@@ -369,7 +385,7 @@ export const StandAtYourServiceBoard = () => {
           {/* תומי - עוזר המשא"ן הדיגיטלי */}
           <div className="flex flex-col items-center justify-center text-center px-4">
             <div className="w-[230px] sm:w-[280px] overflow-hidden bg-white" dir="ltr">
-              <img
+              <DeferredImage
                 src="/assets/aistudio/__________3__649a6bad.png"
                 alt="תומי - עוזר המשא״ן הדיגיטלי"
                 className="w-[128%] max-w-none h-auto block select-none pointer-events-none"
@@ -381,7 +397,7 @@ export const StandAtYourServiceBoard = () => {
           {/* QR קוד של תומי */}
           <div className="flex flex-col items-center justify-center text-center px-4">
             <div className="w-28 h-28 sm:w-36 sm:h-36 md:w-40 md:h-40 flex items-center justify-center">
-              <img
+              <DeferredImage
                 src="/img/tomi_qr.png"
                 alt="QR קוד תומי"
                 className="w-full h-full object-contain select-none"
@@ -392,12 +408,7 @@ export const StandAtYourServiceBoard = () => {
 
         {/* Row 4: הדרכה עד אלייך (מרכז) */}
         <div className="flex justify-center items-center pt-1">
-          <div
-            onClick={() => handleClick(itemTamaraGuidance)}
-            className={`flex flex-col items-center text-center px-4 group ${
-              itemTamaraGuidance?.clickable ? 'cursor-pointer' : 'cursor-default select-none'
-            }`}
-          >
+          <ContactCard item={itemTamaraGuidance} className="flex flex-col items-center text-center px-4 group">
             <TamaraBadge />
             <h3 className="mt-2.5 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
               {itemTamaraGuidance?.title || 'הדרכה עד אלייך'}
@@ -407,8 +418,34 @@ export const StandAtYourServiceBoard = () => {
                 {itemTamaraGuidance.subtitle}
               </span>
             )}
-          </div>
+          </ContactCard>
         </div>
+
+        {/* פריטי קשר דינאמיים נוספים שהוגדרו במנהלן */}
+        {extraItems.length > 0 && (
+          <div className="pt-6 border-t border-[#C9A24A]/40 mt-4">
+            <div className="text-center mb-4">
+              <span className="text-xs sm:text-sm font-bold text-[#8C671E] tracking-wide">
+                ערוצי פנייה נוספים
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 items-start justify-center">
+              {extraItems.map((extra) => (
+                <ContactCard key={extra.uuid} item={extra} className="flex flex-col items-center text-center px-3 group">
+                  <NavyGoldBadge>{renderBadgeIcon(extra.icon)}</NavyGoldBadge>
+                  <h3 className="mt-2.5 text-sm sm:text-base font-bold text-[#15244E] group-hover:text-[#8C671E] transition-colors">
+                    {extra.title}
+                  </h3>
+                  {extra.subtitle && (
+                    <span className="mt-0.5 text-xs sm:text-sm font-medium text-[#2A3866]">
+                      {extra.subtitle}
+                    </span>
+                  )}
+                </ContactCard>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Bottom Footer Strip */}

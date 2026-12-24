@@ -33,7 +33,7 @@ Core capabilities include:
 - **Personnel Portal (סגל)**: Dedicated dashboards (לוחות וגאנטים) with full visual preview, alongside official personnel command letters.
 - **Readiness & League Rankings (ליגת המשא״ן וביקורות אכ״א)**: Interactive hierarchical drill-down chart for unit scores across commands, divisions, and brigades, alongside comprehensive ACA audit summaries.
 - **Heritage & Memorial (מורשת ויזכור)**: Broadsheet-style newspaper archive for historical milestones, digital corps book viewer, and dedicated memorial wall.
-- **Corps Gallery (גלריית הווי)**: Photo archive categorized by mandatory subjects with batch-upload capability.
+- **Corps Gallery (גלריה)**: Photo archive categorized by mandatory subjects with batch-upload capability.
 - **Contact Directory (עומדים לרשותכם / משא״ן 360)**: Direct dialer links, WhatsApp routing, and mailto triggers.
 - **Real-Time Notification Center (מרכז המבזקים)**: Contextual notification feed and persistent floating bell on the homepage with automated notification triggers for newly published content.
 - **Full Backoffice Administration (ניהול ומנהלן)**: Single-page CRUD interface managing 16+ operational entities and lookup dimensions without direct DB manipulation.
@@ -369,9 +369,12 @@ The official contact board presents an authentic, structured military contact di
    - Right: Official corps motto: `חיל משאבי האנוש - מצוינים באנשים`.
    - Left: Security clearance label: `סיווג: שמור`.
 
-#### Database Preservation & Fallback Strategy:
+#### Database Preservation & Dynamic Expansion:
 - The component guarantees zero dependency on DB schema alterations. The static array `DEFAULT_CONTACT_ITEMS` provides instant defaults with offline availability.
-- Dynamic overrides via `api.crud.list('contact')` seamlessly match on `tamara_support`, `tamara_guidance`, `whatsapp`, or legacy keys while keeping the database 100% unaltered.
+- **Dynamic Overrides**: Overrides via `api.crud.list('contact')` seamlessly match on `tamara_support`, `tamara_guidance`, `whatsapp`, `instagram`, `tiktok`, `facebook`, or custom keys to override titles, links, phone numbers, or subtitles.
+- **Subtitles Display**: Subtitles entered in the Admin table are rendered for all items (including social channels).
+- **Dynamic Additional Elements**: Any non-default contact channels configured in the admin `contact` table (`active !== false`) are dynamically rendered in a dedicated section directly beneath Row 4, styled with matching navy and gold medallions (`NavyGoldBadge`).
+- **Interactive Actions**: Supports web URLs (`http/https`), direct email client launch (`mailto:`), and direct telephone dialing (`tel:`).
 
 ---
 
@@ -1064,7 +1067,22 @@ To communicate directly with the DuckDB database without external database GUI t
   python backend/db_tool.py -f db/db_changes.sql
   ```
 
+- **Concurrency & Running Server Handling**:
+  - `db_tool.py` incorporates an automatic retry mechanism with backoff (`max_retries=15`) to handle momentary file locks when the application server is active.
+  - Fully supports all SQL statements (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `ALTER`, `CREATE`) as well as multi-statement external SQL files (`-f`).
+
 *Note: `db_tool.py` is present in `backend/` and is also copied to `deployment_local/backend/` for direct access in air-gapped production environments.*
+
+### 9.5 Managing Navigation Tabs & Sub-Tabs (`navigation_tabs`)
+To customize which primary tabs and dropdown sub-tabs appear in the main navigation bar:
+- Table: `navigation_tabs` (managed via **ניהול ומנהלן -> הגדרות מנהלן וערכים -> טאבים ותפריטי ניווט**).
+- Columns:
+  - `tab_name`: Label of the primary tab (e.g. `מורשת`, `מאגר הידע`, `צור קשר`).
+  - `sub_tab_name`: Label of the sub-tab within the dropdown (leave empty for standalone primary tabs; specify for dropdown children e.g. `ספר המורשת החיילי`, `יזכור`).
+  - `view_key`: Associated client route/view identifier (`koad`, `moreshet`, `moreshet_book`, `yizkor`, `torah`, `hatmaa`, `maarachot`, `segal`, `tachkirim`, `tacharut`, `contact`).
+  - `order_`: Integer ordering key determining the left-to-right display sequence.
+  - `active`: Boolean toggle (`true`/`false`) controlling visibility in the top navigation bar.
+- The user-facing navbar (`frontend/src/components/Navbar.jsx`) dynamically synchronizes with this table. Disabling a tab or sub-tab affects only navigation rendering, preserving underlying view routing. Safe fallback to default items is maintained if the table is loading or empty.
 
 ---
 

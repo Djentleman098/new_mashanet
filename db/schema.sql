@@ -105,6 +105,7 @@ create table if not exists "commander_message" (
     description varchar,
     file_path varchar,
     original_filename varchar,
+    image_path varchar,
     display_mode varchar default 'text'
 );
 
@@ -383,4 +384,16 @@ create table if not exists "usage_logs" (
     action_type varchar not null,
     page_name varchar,
     details varchar
+);
+
+create table if not exists "navigation_tabs" (
+    uuid uuid primary key default gen_random_uuid(),
+    created_at timestamp default current_timestamp not null,
+    updated_at timestamp default current_timestamp not null,
+    deleted_at timestamp,
+    tab_name varchar not null,
+    sub_tab_name varchar,
+    view_key varchar not null,
+    order_ integer default 1 not null,
+    active boolean default true not null
 );

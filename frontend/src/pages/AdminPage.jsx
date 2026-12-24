@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Shield,
   Link2,
@@ -20,9 +20,10 @@ import {
   LayoutDashboard,
   BookOpen,
   Activity,
+  Menu,
 } from 'lucide-react';
+import { VIEW_OPTIONS } from '../utils/navigation';
 import { GenericTableManager } from '../components/common/GenericTableManager';
-import { api } from '../api/axiosClient';
 
 const SECTION_OPTIONS = [
   { value: 'commander', label: 'דבר המפקד' },
@@ -36,172 +37,10 @@ const SECTION_OPTIONS = [
   { value: 'contact', label: 'צור קשר' },
 ];
 
-export const AdminPage = () => {
+export const AdminPage = ({ currentUser }) => {
   const [activeTab, setActiveTab] = useState('management'); // 'management' | 'lookups'
   const [selectedManagementEntity, setSelectedManagementEntity] = useState('updates');
   const [selectedLookupEntity, setSelectedLookupEntity] = useState('categories');
-  const [currentUser, setCurrentUser] = useState(null);
-
-  const [lookups, setLookups] = useState({
-    roles: [],
-    categories: [],
-    subjects: [],
-    domains: [],
-    documentTypes: [],
-    referenceTypes: [],
-    unitNames: [],
-    unitOptions: [],
-    unitsList: [],
-    documents: [],
-    gallerySubjects: [],
-    moreshetPeriods: [],
-  });
-
-  const [counts, setCounts] = useState({});
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const me = await (api.auth.getFullInfo ? api.auth.getFullInfo() : api.auth.getMe());
-        setCurrentUser(me);
-      } catch (e) {
-        try {
-          const simpleMe = await api.auth.getMe();
-          setCurrentUser(simpleMe);
-        } catch (err) {}
-      }
-    })();
-  }, []);
-
-  const loadAllLookupsAndCounts = useCallback(async () => {
-    try {
-      const [
-        roles,
-        categories,
-        subjects,
-        domains,
-        documentTypes,
-        referenceTypes,
-        units,
-        documents,
-        auth,
-        links,
-        updates,
-        commanderMessage,
-        references,
-        systemVersions,
-        assessments,
-        leagueScores,
-        segalDashboards,
-        galleryImages,
-        gallerySubjects,
-        moreshetArticles,
-        moreshetPeriods,
-        moreshetMilestones,
-        contacts,
-        docsTorah,
-        docsHadracha,
-        docsSegal,
-        docsTachkirim,
-        usageLogs,
-      ] = await Promise.all([
-        api.crud.list('role').catch(() => []),
-        api.crud.list('categories').catch(() => []),
-        api.crud.list('subjects').catch(() => []),
-        api.crud.list('domains').catch(() => []),
-        api.crud.list('document_types').catch(() => []),
-        api.crud.list('reference_types').catch(() => []),
-        api.crud.list('units').catch(() => []),
-        api.crud.list('documents').catch(() => []),
-        api.crud.list('auth').catch(() => []),
-        api.crud.list('links').catch(() => []),
-        api.crud.list('updates').catch(() => []),
-        api.crud.list('commander_message').catch(() => []),
-        api.crud.list('references').catch(() => []),
-        api.crud.list('system_versions').catch(() => []),
-        api.crud.list('assessments').catch(() => []),
-        api.crud.list('league_scores').catch(() => []),
-        api.crud.list('segal_dashboards').catch(() => []),
-        api.crud.list('gallery_images').catch(() => []),
-        api.crud.list('gallery_subjects').catch(() => []),
-        api.crud.list('moreshet_articles').catch(() => []),
-        api.crud.list('moreshet_periods').catch(() => []),
-        api.crud.list('moreshet_milestones').catch(() => []),
-        api.crud.list('contact').catch(() => []),
-        api.crud.list('documents_torah').catch(() => []),
-        api.crud.list('documents_hadracha').catch(() => []),
-        api.crud.list('documents_segal').catch(() => []),
-        api.crud.list('documents_tachkirim').catch(() => []),
-        api.crud.list('usage_logs').catch(() => []),
-      ]);
-
-      setLookups({
-        roles: (roles || []).map((r) => ({ value: r.uuid, label: r.role })),
-        categories: (categories || []).map((c) => ({ value: c.uuid, label: c.title })),
-        subjects: (subjects || []).map((s) => ({ value: s.uuid, label: s.title })),
-        domains: (domains || []).map((d) => ({ value: d.uuid, label: d.title })),
-        documentTypes: (documentTypes || []).map((dt) => ({ value: dt.uuid, label: dt.title })),
-        referenceTypes: (referenceTypes || []).map((rt) => ({ value: rt.uuid, label: rt.title })),
-        unitNames: (units || []).map((u) => ({
-          value: u.uuid,
-          label: `${u.unit_code ? `[${u.unit_code}] ` : ''}${u.unit}`,
-        })),
-        unitOptions: (units || []).map((u) => ({
-          value: u.uuid,
-          label: `${u.unit_code ? `[${u.unit_code}] ` : ''}${u.unit}${u.pkd ? ` (${u.pkd}${u.ugd ? ` / ${u.ugd}` : ''}${u.htv ? ` / ${u.htv}` : ''})` : ''}`,
-          unit: u.unit,
-          pkd: u.pkd,
-          ugd: u.ugd,
-          htv: u.htv,
-          unit_code: u.unit_code,
-        })),
-        unitsList: units || [],
-        documents: (documents || []).map((d) => ({ value: d.uuid, label: d.title })),
-        gallerySubjects: (gallerySubjects || []).map((s) => ({ value: s.uuid, label: s.title })),
-        moreshetPeriods: (moreshetPeriods || []).map((p) => ({
-          value: p.period_key || p.uuid,
-          label: p.title,
-        })),
-      });
-
-      setCounts({
-        auth: (auth || []).length,
-        links: (links || []).length,
-        updates: (updates || []).length,
-        commander_message: (commanderMessage || []).length,
-        documents: (documents || []).length,
-        documents_torah: (docsTorah || []).length,
-        documents_hadracha: (docsHadracha || []).length,
-        documents_segal: (docsSegal || []).length,
-        documents_tachkirim: (docsTachkirim || []).length,
-        references: (references || []).length,
-        system_versions: (systemVersions || []).length,
-        assessments: (assessments || []).length,
-        league_scores: (leagueScores || []).length,
-        segal_dashboards: (segalDashboards || []).length,
-        gallery_images: (galleryImages || []).length,
-        moreshet_articles: (moreshetArticles || []).length,
-        moreshet_periods: (moreshetPeriods || []).length,
-        moreshet_milestones: (moreshetMilestones || []).length,
-        contact: (contacts || []).length,
-        usage_logs: (usageLogs || []).length,
-        categories: (categories || []).length,
-        subjects: (subjects || []).length,
-        domains: (domains || []).length,
-        document_types: (documentTypes || []).length,
-        reference_types: (referenceTypes || []).length,
-        units: (units || []).length,
-        gallery_subjects: (gallerySubjects || []).length,
-      });
-    } catch (e) {
-      console.error('Failed loading admin lookups', e);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadAllLookupsAndCounts();
-  }, [loadAllLookupsAndCounts]);
-
   const managementConfigs = useMemo(
     () => [
       {
@@ -246,7 +85,8 @@ export const AdminPage = () => {
             required: true,
           },
           { key: 'letter_date', label: 'תאריך איגרת', type: 'date', required: true },
-          { key: 'file_path', label: 'קובץ PDF / תמונה', type: 'file' },
+          { key: 'image_path', label: 'תמונת איגרת / מפקד (עיגול)', type: 'file' },
+          { key: 'file_path', label: 'קובץ PDF / מסמך מצורף', type: 'file' },
           { key: 'description', label: 'תוכן האיגרת (טקסט)', type: 'textarea', hideInTable: true },
         ],
       },
@@ -262,20 +102,20 @@ export const AdminPage = () => {
             key: 'document_type_uuid',
             label: 'סוג מסמך',
             type: 'select',
-            options: lookups.documentTypes,
+            lookup: 'documentTypes',
             required: true,
           },
           {
             key: 'domain_uuids',
             label: 'עולמות תוכן',
             type: 'multiselect',
-            options: lookups.domains,
+            lookup: 'domains',
           },
           {
             key: 'subject_uuids',
             label: 'תחומים מקצועיים',
             type: 'multiselect',
-            options: lookups.subjects,
+            lookup: 'subjects',
           },
           { key: 'author', label: 'מחבר / ענף' },
           { key: 'document_date', label: 'תאריך מסמך', type: 'date', required: true },
@@ -295,20 +135,20 @@ export const AdminPage = () => {
             key: 'document_type_uuid',
             label: 'סוג חומר הדרכה',
             type: 'select',
-            options: lookups.documentTypes,
+            lookup: 'documentTypes',
             required: true,
           },
           {
             key: 'domain_uuids',
             label: 'עולמות תוכן',
             type: 'multiselect',
-            options: lookups.domains,
+            lookup: 'domains',
           },
           {
             key: 'subject_uuids',
             label: 'תחומים מקצועיים',
             type: 'multiselect',
-            options: lookups.subjects,
+            lookup: 'subjects',
           },
           { key: 'document_date', label: 'תאריך הפקה', type: 'date', required: true },
           { key: 'file_path', label: 'קובץ הדרכה', type: 'file' },
@@ -327,20 +167,20 @@ export const AdminPage = () => {
             key: 'document_type_uuid',
             label: 'סוג פקודה / נוהל',
             type: 'select',
-            options: lookups.documentTypes,
+            lookup: 'documentTypes',
             required: true,
           },
           {
             key: 'domain_uuids',
             label: 'עולמות תוכן',
             type: 'multiselect',
-            options: lookups.domains,
+            lookup: 'domains',
           },
           {
             key: 'subject_uuids',
             label: 'תחומים',
             type: 'multiselect',
-            options: lookups.subjects,
+            lookup: 'subjects',
           },
           { key: 'document_date', label: 'תאריך עדכון', type: 'date', required: true },
           { key: 'file_path', label: 'קובץ פקודה', type: 'file' },
@@ -359,19 +199,19 @@ export const AdminPage = () => {
             key: 'unit_uuid',
             label: 'יחידה',
             type: 'select',
-            options: lookups.unitNames,
+            lookup: 'unitNames',
           },
           {
             key: 'domain_uuids',
             label: 'עולמות תוכן',
             type: 'multiselect',
-            options: lookups.domains,
+            lookup: 'domains',
           },
           {
             key: 'subject_uuids',
             label: 'תחומים מקצועיים',
             type: 'multiselect',
-            options: lookups.subjects,
+            lookup: 'subjects',
           },
           { key: 'author', label: 'שם בעל התפקיד' },
           { key: 'document_date', label: 'תאריך תחקיר', type: 'date', required: true },
@@ -391,20 +231,20 @@ export const AdminPage = () => {
             key: 'reference_type_uuid',
             label: 'סוג אסמכתא',
             type: 'select',
-            options: lookups.referenceTypes,
+            lookup: 'referenceTypes',
             required: true,
           },
           {
             key: 'domain_uuids',
             label: 'עולמות תוכן',
             type: 'multiselect',
-            options: lookups.domains,
+            lookup: 'domains',
           },
           {
             key: 'subject_uuids',
             label: 'תחומים מקצועיים',
             type: 'multiselect',
-            options: lookups.subjects,
+            lookup: 'subjects',
           },
           {
             key: 'start_date',
@@ -449,13 +289,13 @@ export const AdminPage = () => {
             key: 'domain_uuids',
             label: 'עולמות תוכן',
             type: 'multiselect',
-            options: lookups.domains,
+            lookup: 'domains',
           },
           {
             key: 'subject_uuids',
             label: 'תחומים משויכים',
             type: 'multiselect',
-            options: lookups.subjects,
+            lookup: 'subjects',
           },
           { key: 'version_date', label: 'תאריך גרסה', type: 'date', required: true },
           { key: 'file_path', label: 'קובץ מצורף', type: 'file' },
@@ -502,7 +342,7 @@ export const AdminPage = () => {
             key: 'unit_uuid',
             label: 'יחידה',
             type: 'select',
-            options: lookups.unitNames,
+            lookup: 'unitNames',
             required: true,
           },
           {
@@ -533,7 +373,7 @@ export const AdminPage = () => {
             key: 'unit_uuid',
             label: 'בחירת יחידה',
             type: 'select',
-            options: lookups.unitOptions,
+            lookup: 'unitOptions',
             required: true,
             hideInTable: true,
           },
@@ -568,7 +408,7 @@ export const AdminPage = () => {
       },
       {
         entity: 'contact',
-        label: 'ערוצי קשר (360)',
+        label: 'ערוצי קשר',
         title: 'ניהול ערוצי צור קשר',
         subtitle: 'הגדרת פריטי הקשר, לחיצות, פתיחת מייל ופרטי התקשרות',
         icon: <Phone className="w-4 h-4 text-[#0f1c3c]" />,
@@ -578,8 +418,10 @@ export const AdminPage = () => {
           { key: 'category', label: 'מזהה ייחודי (whatsapp / monitor / email / וכו׳)', required: true },
           { key: 'email', label: 'כתובת דוא״ל' },
           { key: 'phone_number', label: 'מספר טלפון' },
+          { key: 'icon', label: 'סמל (phone / email / link)', hideInTable: true },
+          { key: 'order_', label: 'סדר הצגה', type: 'number', step: 1, defaultValue: 1 },
           { key: 'clickable', label: 'לחיץ למשתמש', type: 'boolean', defaultValue: false },
-          { key: 'link_url', label: 'קישור ייעודי (URL או mailto:)' },
+          { key: 'link_url', label: 'קישור ייעודי (URL, mailto או tel)' },
           { key: 'active', label: 'פעיל', type: 'boolean', defaultValue: true },
         ],
       },
@@ -596,7 +438,7 @@ export const AdminPage = () => {
             key: 'gallery_subject_uuid',
             label: 'נושא התמונה (חובה)',
             type: 'select',
-            options: lookups.gallerySubjects,
+            lookup: 'gallerySubjects',
             required: true,
           },
           {
@@ -635,7 +477,7 @@ export const AdminPage = () => {
             key: 'period',
             label: 'שיוך לגיליון / מהדורה',
             type: 'select',
-            options: lookups.moreshetPeriods,
+            lookup: 'moreshetPeriods',
             required: true,
           },
           { key: 'kicker', label: 'כותרת עליונה (Kicker)' },
@@ -682,11 +524,32 @@ export const AdminPage = () => {
         ],
       },
     ],
-    [lookups]
+    []
   );
 
   const lookupConfigs = useMemo(
     () => [
+      {
+        entity: 'navigation_tabs',
+        label: 'טאבים ותפריטי ניווט',
+        title: 'ניהול טאבים ותתי-טאבים בלוח (מנהלן)',
+        subtitle: 'שליטה על תצוגת הטאבים ותתי-הטאבים בסרגל הניווט, סדר הצגתם והפעלתם/השבתתם',
+        icon: <Menu className="w-4 h-4 text-[#c9a24a]" />,
+        columns: [
+          { key: 'tab_name', label: 'שם הטאב הראשי', required: true },
+          { key: 'sub_tab_name', label: 'שם תת-טאב (השאר ריק אם זה טאב ראשי)' },
+          {
+            key: 'view_key',
+            label: 'מסך מקושר (View)',
+            type: 'select',
+            options: VIEW_OPTIONS,
+            defaultValue: 'koad',
+            required: true,
+          },
+          { key: 'order_', label: 'סדר הצגה', type: 'number', min: 1, step: 1, defaultValue: 1, required: true },
+          { key: 'active', label: 'הצג בסרגל הניווט', type: 'boolean', defaultValue: true },
+        ],
+      },
       {
         entity: 'auth',
         label: 'הרשאות משתמשים',
@@ -699,7 +562,7 @@ export const AdminPage = () => {
             key: 'role_uuid',
             label: 'תפקיד משויך',
             type: 'select',
-            options: lookups.roles,
+            lookup: 'roles',
             required: true,
           },
         ],
@@ -760,7 +623,7 @@ export const AdminPage = () => {
             key: 'category_uuid',
             label: 'קטגוריה משויכת',
             type: 'select',
-            options: lookups.categories,
+            lookup: 'categories',
             required: true,
           },
         ],
@@ -799,7 +662,7 @@ export const AdminPage = () => {
         ],
       },
     ],
-    [lookups]
+    []
   );
 
   const isAdmin = useMemo(() => {
@@ -940,7 +803,6 @@ export const AdminPage = () => {
           <div className="flex flex-wrap gap-2 bg-[#fbfaf6] border border-[#e5dec9] rounded-2xl p-3">
             {currentSelectorList.map((cfg) => {
               const isSelected = cfg.entity === activeEntityKey;
-              const count = counts[cfg.entity] ?? 0;
               return (
                 <button
                   key={cfg.entity}
@@ -958,15 +820,6 @@ export const AdminPage = () => {
                     })}
                   </span>
                   <span>{cfg.label}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums ${
-                      isSelected
-                        ? 'bg-[#c9a24a]/25 text-[#e2c27a]'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    <bdi dir="ltr">{count}</bdi>
-                  </span>
                 </button>
               );
             })}
@@ -980,7 +833,7 @@ export const AdminPage = () => {
               subtitle={activeConfig.subtitle}
               icon={activeConfig.icon}
               columns={activeConfig.columns}
-              onItemChanged={loadAllLookupsAndCounts}
+              key={activeConfig.entity}
             />
           )}
         </>

@@ -104,13 +104,13 @@ const createApiClient = () => {
 
 const apiClient = createApiClient();
 
-// In-memory cache for screen loading to optimize UI responsiveness (Item 5)
-const screenCache = new Map();
-const SCREEN_CACHE_TTL = 30000; // 30 seconds cache for instant screen transitions
-
-export const invalidateScreenCache = () => {
-  screenCache.clear();
-};
+// Share concurrent reads only. A later visit always gets fresh content.
+const pendingScreens = new Map();
+export const invalidateScreenCache = () => pendingScreens.clear();
+const compactViews = new Set([
+  'home', 'bulletins', 'torah', 'hatmaa', 'tachkirim', 'segal', 'segal_commands',
+  'asmachta', 'maarachot', 'contact', 'moreshet', 'tacharut', 'bikoret',
+]);
 
 /**
  * API service layer for the Mashanet frontend.
@@ -182,7 +182,7 @@ export const api = {
   // ================= 2. LOADER (screen loader service) =================
   loader: {
     /**
-     * Load all data for a screen with intelligent caching for fast screen navigation
+     * Read one screen, sharing only an identical in-flight request
      * @param {string} screenId - Screen identifier (e.g., 'home', 'torah', 'asmachta')
      * @param {Object} params - Additional query parameters
      * @param {boolean} bypassCache - Force fresh fetch
@@ -192,18 +192,16 @@ export const api = {
       // Remove 'screen_' prefix if present (backend expects just 'home', not 'screen_home')
       const cleanScreenId = screenId.startsWith('screen_') ? screenId.slice(7) : screenId;
       const cacheKey = `${cleanScreenId}:${JSON.stringify(params)}`;
-      const now = Date.now();
-
-      if (!bypassCache && screenCache.has(cacheKey)) {
-        const entry = screenCache.get(cacheKey);
-        if (now - entry.timestamp < SCREEN_CACHE_TTL) {
-          return entry.data;
-        }
+      if (!bypassCache && pendingScreens.has(cacheKey)) return pendingScreens.get(cacheKey);
+      const prefix = compactViews.has(cleanScreenId) ? '/loader/view/' : '/loader/';
+      const request = apiClient.get(prefix + encodeURIComponent(cleanScreenId), { params })
+        .then(res => res.data);
+      pendingScreens.set(cacheKey, request);
+      try {
+        return await request;
+      } finally {
+        if (pendingScreens.get(cacheKey) === request) pendingScreens.delete(cacheKey);
       }
-
-      const res = await apiClient.get(`/loader/${encodeURIComponent(cleanScreenId)}`, { params });
-      screenCache.set(cacheKey, { timestamp: now, data: res.data });
-      return res.data;
     },
 
     /**
@@ -257,6 +255,11 @@ export const api = {
 
   // ================= 3. CRUD (table CRUD service) =================
   crud: {
+    async page(entity, params, signal) {
+      const response = await apiClient.get(`/loader/table/${encodeURIComponent(entity)}`, { params, signal });
+      return response.data;
+    },
+
     /**
      * List records from a table
      * @param {string} entity - Table name
@@ -483,9 +486,9 @@ export const api = {
      * @param {string} searchTerm - Search query
      * @returns {Promise<Object[]>} Search results array
      */
-    async query(searchTerm) {
+    async query(searchTerm, signal) {
       if (!searchTerm || !searchTerm.trim()) return [];
-      const res = await apiClient.get('/search', { params: { q: searchTerm } });
+      const res = await apiClient.get('/search', { params: { q: searchTerm }, signal });
       if (Array.isArray(res.data)) return res.data;
       if (Array.isArray(res.data?.results)) return res.data.results;
       if (Array.isArray(res.data?.items)) return res.data.items;

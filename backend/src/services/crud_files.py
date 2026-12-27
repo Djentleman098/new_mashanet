@@ -90,20 +90,46 @@ def validate_attachment_target(entity):
         raise HTTPException(403, 'Permission denied')
 
 
-def save(file):
-    # Use only generated storage names and common document/image formats.
-    ext = Path(file.filename or '').suffix.lower()
+def is_valid_attachment(ext, header):
+    if not header:
+        return False
     signatures = {
         '.pdf': b'%PDF-', '.png': b'\x89PNG\r\n\x1a\n', '.jpg': b'\xff\xd8\xff',
-        '.jpeg': b'\xff\xd8\xff', '.gif': b'GIF8', '.webp': b'RIFF',
+        '.jpeg': b'\xff\xd8\xff', '.gif': b'GIF8',
         '.docx': b'PK\x03\x04', '.xlsx': b'PK\x03\x04', '.pptx': b'PK\x03\x04',
         '.doc': b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1', '.xls': b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1',
         '.ppt': b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1', '.txt': b'',
     }
+    if ext in signatures:
+        return header.startswith(signatures[ext])
+    if ext == '.webp':
+        return header.startswith(b'RIFF') and len(header) >= 12 and header[8:12] == b'WEBP'
+    if ext in ('.mp4', '.m4a', '.mov'):
+        return len(header) >= 8 and (
+            header[4:8] in (b'ftyp', b'moov', b'wide', b'mdat', b'free', b'skip')
+            or header[:4] in (b'\x00\x00\x00\x18', b'\x00\x00\x00\x20', b'\x00\x00\x00\x1c')
+        )
+    if ext in ('.webm', '.mkv'):
+        return header.startswith(b'\x1a\x45\xdf\xa3')
+    if ext in ('.ogg', '.ogv', '.oga'):
+        return header.startswith(b'OggS')
+    if ext == '.wav':
+        return header.startswith(b'RIFF') and len(header) >= 12 and header[8:12] == b'WAVE'
+    if ext == '.avi':
+        return header.startswith(b'RIFF') and len(header) >= 12 and header[8:12] == b'AVI '
+    if ext == '.mp3':
+        return header.startswith(b'ID3') or (len(header) >= 2 and header[0] == 0xff and (header[1] & 0xe0) == 0xe0)
+    if ext == '.aac':
+        return header.startswith(b'ID3') or (len(header) >= 2 and header[0] == 0xff and (header[1] & 0xf0) == 0xf0)
+    return False
+
+
+def save(file):
+    # Use only generated storage names and common document/image/audio/video formats.
+    ext = Path(file.filename or '').suffix.lower()
     header = file.file.read(16)
     file.file.seek(0)
-    if (ext not in signatures or not header or not header.startswith(signatures[ext])
-            or (ext == '.webp' and header[8:12] != b'WEBP')):
+    if not is_valid_attachment(ext, header):
         raise HTTPException(415, 'Unsupported attachment type')
     FILES_PATH.mkdir(parents=True, exist_ok=True)
     name = uuid4().hex + Path(file.filename or '').suffix.lower()
@@ -142,7 +168,10 @@ def get_file(file_uuid: str, request: Request, download: bool = False):
     if not path.is_file():
         raise HTTPException(404, 'File not found')
     ext = path.suffix.lower()
-    preview = not download and ext in ('.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.txt')
+    preview = not download and ext in (
+        '.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.txt',
+        '.mp4', '.webm', '.ogg', '.ogv', '.mov', '.mp3', '.wav', '.m4a', '.aac'
+    )
     media_types = {
         '.pdf': 'application/pdf',
         '.png': 'image/png',
@@ -158,6 +187,15 @@ def get_file(file_uuid: str, request: Request, download: bool = False):
         '.ppt': 'application/vnd.ms-powerpoint',
         '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         '.xls': 'application/vnd.ms-excel',
+        '.mp4': 'video/mp4',
+        '.webm': 'video/webm',
+        '.ogv': 'video/ogg',
+        '.mov': 'video/quicktime',
+        '.mp3': 'audio/mpeg',
+        '.wav': 'audio/wav',
+        '.ogg': 'audio/ogg',
+        '.m4a': 'audio/mp4',
+        '.aac': 'audio/aac',
     }
     media_type = media_types.get(ext)
     import urllib.parse

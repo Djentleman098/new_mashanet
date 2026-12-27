@@ -9,6 +9,8 @@ import {
   Printer,
   FileText,
   ShieldCheck,
+  Film,
+  Volume2,
 } from 'lucide-react';
 import { triggerDocumentDownload, getDocumentDisplayName } from '../../utils/fileActions';
 import { api } from '../../api/axiosClient';
@@ -90,6 +92,8 @@ export const PdfPreviewModal = ({
   const fileExt = (filePath.split('.').pop() || '').toLowerCase();
   const isImageFile = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(fileExt);
   const isPdfFile = fileExt === 'pdf' || previewUrl.toLowerCase().includes('.pdf');
+  const isVideoFile = ['mp4', 'webm', 'ogg', 'ogv', 'mov', 'm4v', 'mkv'].includes(fileExt);
+  const isAudioFile = ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'wma', 'flac'].includes(fileExt);
   const isWordFile = ['doc', 'docx'].includes(fileExt);
   const isPptFile = ['ppt', 'pptx'].includes(fileExt);
   const hasRealFile = Boolean(filePath);
@@ -115,7 +119,7 @@ export const PdfPreviewModal = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`תצוגה מקדימה - ${item.title}`}
+      aria-label={`תצוגה מקדימה - ${effectiveItem.title}`}
     >
       <div
         className="w-full max-w-5xl h-[90vh] bg-[#323639] rounded-2xl shadow-2xl border border-[#c9a24a]/40 flex flex-col overflow-hidden"
@@ -124,8 +128,20 @@ export const PdfPreviewModal = ({
         {/* Top PDF Reader Toolbar */}
         <div className="bg-[#1b2234] text-white px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-red-600/20 border border-red-400/40 text-red-300 flex items-center justify-center shrink-0">
-              <FileText className="w-4 h-4" />
+            <div className={`w-8 h-8 rounded-lg ${
+              isVideoFile
+                ? 'bg-purple-600/20 border border-purple-400/40 text-purple-300'
+                : isAudioFile
+                ? 'bg-amber-600/20 border border-amber-400/40 text-amber-300'
+                : 'bg-red-600/20 border border-red-400/40 text-red-300'
+            } flex items-center justify-center shrink-0`}>
+              {isVideoFile ? (
+                <Film className="w-4 h-4" />
+              ) : isAudioFile ? (
+                <Volume2 className="w-4 h-4" />
+              ) : (
+                <FileText className="w-4 h-4" />
+              )}
             </div>
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-bold text-white truncate max-w-[240px] sm:max-w-md">
@@ -206,20 +222,61 @@ export const PdfPreviewModal = ({
         </div>
 
         {/* Scrollable PDF Viewport Canvas */}
-        <div className="flex-1 overflow-y-auto bg-[#525659] p-4 sm:p-8">
+        <div className="flex-1 overflow-y-auto bg-[#525659] p-3 sm:p-6 flex flex-col">
           {isImageFile ? (
             <div className="w-full h-full min-h-[70vh] flex items-center justify-center bg-white/95 rounded-lg shadow-2xl p-4">
               <img decoding="async"
                 src={previewUrl}
-                alt={item.title}
+                alt={effectiveItem.title}
                 className="max-w-full max-h-[75vh] object-contain rounded-lg"
               />
+            </div>
+          ) : isVideoFile ? (
+            <div className="w-full my-auto flex items-center justify-center">
+              <div className="relative max-w-full max-h-[calc(90vh-130px)] flex items-center justify-center bg-black rounded-xl shadow-2xl overflow-hidden border border-white/15">
+                <video
+                  controls
+                  playsInline
+                  className="max-w-full max-h-[calc(90vh-130px)] w-auto h-auto object-contain block rounded-xl outline-none"
+                  src={previewUrl}
+                >
+                  הדפדפן שלך אינו תומך בהצגת וידאו.
+                </video>
+              </div>
+            </div>
+          ) : isAudioFile ? (
+            <div className="w-full min-h-[55vh] flex flex-col items-center justify-center bg-white rounded-xl shadow-2xl p-8 text-center space-y-5 max-w-xl mx-auto my-8">
+              <div className="w-20 h-20 rounded-2xl bg-[#0f1c3c]/10 border border-[#c9a24a]/40 text-[#c9a24a] flex items-center justify-center shadow-inner">
+                <Volume2 className="w-10 h-10 text-[#0f1c3c]" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold text-[#0f1c3c]">{effectiveItem.title}</h2>
+                <p className="text-sm text-slate-500 font-mono" dir="ltr">{fileName}</p>
+                {effectiveItem.description && (
+                  <p className="text-xs text-slate-600 max-w-md pt-1">{effectiveItem.description}</p>
+                )}
+              </div>
+              <audio
+                controls
+                className="w-full max-w-md rounded-lg outline-none shadow-md"
+                src={previewUrl}
+              >
+                הדפדפן שלך אינו תומך בהשמעת אודיו.
+              </audio>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#0f1c3c] hover:bg-[#1b2557] text-[#e2c27a] font-bold text-sm cursor-pointer shadow-lg transition-all"
+              >
+                <Download className="w-4 h-4" />
+                <span>הורדת הקלטת אודיו</span>
+              </button>
             </div>
           ) : isPdfFile ? (
             <iframe
               ref={iframeRef}
               src={previewUrl}
-              title={item.title}
+              title={effectiveItem.title}
               className="w-full h-full min-h-[70vh] bg-white rounded-lg shadow-2xl border-0"
             />
           ) : isWordFile ? (

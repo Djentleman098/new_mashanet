@@ -16,6 +16,8 @@ import {
   Upload,
   FileText,
   Image as ImageIcon,
+  Video,
+  Music,
 } from 'lucide-react';
 import { api } from '../../api/axiosClient';
 
@@ -518,7 +520,7 @@ export const GenericTableManager = ({
               <span>{isUploading ? 'מעלה קובץ...' : val ? 'החלפת קובץ' : isImage ? 'העלאת תמונה' : 'העלאת קובץ'}</span>
               <input
                 type="file"
-                accept={isImage ? col.accept || 'image/*' : col.accept || '.pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.mp4'}
+                accept={isImage ? col.accept || 'image/*' : col.accept || '.pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.mp4,.webm,.mov,.avi,.mkv,.mp3,.wav,.ogg,.m4a,.aac,.wma,video/*,audio/*'}
                 className="sr-only"
                 onChange={(e) => {
                   const chosen = e.target.files?.[0];
@@ -530,37 +532,47 @@ export const GenericTableManager = ({
               />
             </label>
 
-            {val && (
-              <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 max-w-[200px]">
-                {isImage && previewUrl ? (
-                  <DeferredImage
-                    src={previewUrl}
-                    alt={col.label}
-                    className="w-5 h-5 rounded object-cover shrink-0 border border-slate-300"
-                  />
-                ) : (
-                  <FileText className="w-3.5 h-3.5 text-[#0f1c3c] shrink-0" />
-                )}
-                <span className="text-[11px] font-mono text-slate-700 truncate" dir="ltr">
-                  {fileName}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFormState({ ...formState, [col.key]: '' });
-                    setUploadedFileMetaByKey((prev) => {
-                      const next = { ...prev };
-                      delete next[col.key];
-                      return next;
-                    });
-                  }}
-                  className="text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
-                  title="הסר קובץ"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            )}
+            {val && (() => {
+              const ext = (fileName.split('.').pop() || '').toLowerCase();
+              const isVideo = ['mp4', 'webm', 'mov', 'avi', 'mkv'].includes(ext);
+              const isAudio = ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'wma'].includes(ext);
+
+              return (
+                <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 max-w-[200px]">
+                  {isImage && previewUrl ? (
+                    <DeferredImage
+                      src={previewUrl}
+                      alt={col.label}
+                      className="w-5 h-5 rounded object-cover shrink-0 border border-slate-300"
+                    />
+                  ) : isVideo ? (
+                    <Video className="w-3.5 h-3.5 text-[#0f1c3c] shrink-0" />
+                  ) : isAudio ? (
+                    <Music className="w-3.5 h-3.5 text-[#0f1c3c] shrink-0" />
+                  ) : (
+                    <FileText className="w-3.5 h-3.5 text-[#0f1c3c] shrink-0" />
+                  )}
+                  <span className="text-[11px] font-mono text-slate-700 truncate" dir="ltr">
+                    {fileName}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormState({ ...formState, [col.key]: '' });
+                      setUploadedFileMetaByKey((prev) => {
+                        const next = { ...prev };
+                        delete next[col.key];
+                        return next;
+                      });
+                    }}
+                    className="text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                    title="הסר קובץ"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              );
+            })()}
           </div>
         </div>
       );

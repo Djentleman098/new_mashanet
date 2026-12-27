@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { User } from 'lucide-react';
+import { useNavigationRows } from '../api/navigationTabs';
+import { buildNavigation } from '../utils/navigation';
 
 export const Navbar = ({
   currentView = 'home',
@@ -12,6 +14,17 @@ export const Navbar = ({
   const [hoverMenu, setHoverMenu] = useState(null); // { item, left, top }
   const [userTooltip, setUserTooltip] = useState(null); // { left, top }
   const hoverTimerRef = React.useRef(null);
+
+  const { rows, loading } = useNavigationRows();
+  const navItems = React.useMemo(
+    () => (loading && rows === null ? [] : buildNavigation(rows)),
+    [rows, loading]
+  );
+
+  useEffect(() => {
+    setHoverMenu(null);
+    return () => clearTimeout(hoverTimerRef.current);
+  }, [rows]);
 
   const canAccessAdmin = Boolean(
     currentUser?.is_admin ||
@@ -51,27 +64,6 @@ export const Navbar = ({
   const cancelCloseHoverMenu = () => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
   };
-
-  const navItems = [
-    { id: 'commander', view: 'koad', label: 'דבר המפקד' },
-    {
-      id: 'moreshet',
-      view: 'moreshet',
-      label: 'מורשת',
-      hasDropdown: true,
-      subItems: [
-        { label: 'מורשת החיל', view: 'moreshet' },
-        { label: 'ספר המורשת החיילי', view: 'moreshet_book' },
-        { label: 'יזכור', view: 'yizkor' },
-      ],
-    },
-    { id: 'torah', view: 'torah', label: 'מאגר הידע' },
-    { id: 'hadracha', view: 'hatmaa', label: 'הדרכה' },
-    { id: 'maarachot', view: 'maarachot', label: 'מערכות' },
-    { id: 'segal', view: 'segal', label: 'סגל' },
-    { id: 'tachkirim', view: 'tachkirim', label: 'תחקירים ולמידה' },
-    { id: 'tacharut', view: 'tacharut', label: 'ליגת המשא״ן' },
-  ];
 
   const handlePrimaryTabClick = (item) => {
     setHoverMenu(null);
@@ -132,7 +124,9 @@ export const Navbar = ({
               <button
                 type="button"
                 onClick={() => handlePrimaryTabClick(item)}
-                className={`hrc-nav-tab cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`hrc-nav-tab ${
+                  item.view === 'contact' ? 'hrc-nav-contact' : ''
+                } cursor-pointer whitespace-nowrap shrink-0 ${
                   isActive ? 'is-active' : ''
                 } ${isHovered && !isActive ? 'bg-white/10 text-white' : ''}`}
                 aria-haspopup={item.hasDropdown ? 'menu' : undefined}
@@ -157,19 +151,6 @@ export const Navbar = ({
             </div>
           );
         })}
-
-        <button
-          type="button"
-          onClick={() => {
-            setHoverMenu(null);
-            onNavigate('contact');
-          }}
-          className={`hrc-nav-tab hrc-nav-contact cursor-pointer whitespace-nowrap shrink-0 ${
-            currentView === 'contact' ? 'is-active' : ''
-          }`}
-        >
-          צור קשר
-        </button>
 
         {canAccessAdmin && (
           <button

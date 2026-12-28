@@ -139,8 +139,18 @@ def verified_account(request):
     return identity, account[2]
 
 
+_PROFILE_CACHE = {}
+_PROFILE_CACHE_TTL = 1800  # 30 minutes in seconds
+
+
 def profile(request):
     account, username = request.state.iis_account
+    import time
+    now = time.time()
+    cached = _PROFILE_CACHE.get(account)
+    if cached and now - cached[0] < _PROFILE_CACHE_TTL:
+        return cached[1]
+
     powershell = Path(os.environ.get("SystemRoot", r"C:\Windows")) / (
         "System32/WindowsPowerShell/v1.0/powershell.exe"
     )
@@ -161,11 +171,15 @@ def profile(request):
         if not isinstance(details, dict) or not isinstance(details.get("groups"), list):
             raise ValueError("Unexpected directory response")
     except (OSError, ValueError, subprocess.SubprocessError):
+        if cached:
+            return cached[1]
         raise HTTPException(503, "Active Directory is unavailable") from None
 
-    return {
+    prof = {
         "username": username,
         **{field: details.get(field) or "N/A"
            for field in ("full_name", "email", "department", "job_title", "phone")},
         "groups": details["groups"],
     }
+    _PROFILE_CACHE[account] = (now, prof)
+    return prof

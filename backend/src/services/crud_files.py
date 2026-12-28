@@ -11,8 +11,13 @@ from src.db.database import LOCK, get_db_connection
 
 router = APIRouter(prefix='/api/crud_files', tags=['Files CRUD'])
 
+_FILE_META_CACHE = {}
+
 
 def record(file_uuid):
+    if file_uuid in _FILE_META_CACHE:
+        return _FILE_META_CACHE[file_uuid]
+
     is_valid_uuid = False
     clean_uuid = file_uuid
     try:
@@ -29,6 +34,15 @@ def record(file_uuid):
             is_valid_uuid = True
         except Exception:
             pass
+
+    # Quick disk check: if the physical file exists directly
+    disk_match = None
+    try:
+        p = safe_path(file_uuid)
+        if p.is_file():
+            disk_match = {'uuid': file_uuid, 'file_path': file_uuid}
+    except Exception:
+        pass
 
     tables_to_check = (
         'links',
@@ -49,6 +63,9 @@ def record(file_uuid):
                 rows = db_fetch(tbl, {'file_path': file_uuid}, conn=conn)
                 for r in rows:
                     if r.get('file_path') == file_uuid:
+                        if len(_FILE_META_CACHE) > 1000:
+                            _FILE_META_CACHE.clear()
+                        _FILE_META_CACHE[file_uuid] = r
                         return r
             except Exception:
                 continue
@@ -61,17 +78,19 @@ def record(file_uuid):
                         rows = db_fetch(tbl, {'uuid': target_id}, conn=conn)
                         for r in rows:
                             if str(r.get('uuid')) == target_id and r.get('file_path'):
+                                if len(_FILE_META_CACHE) > 1000:
+                                    _FILE_META_CACHE.clear()
+                                _FILE_META_CACHE[file_uuid] = r
                                 return r
                     except Exception:
                         continue
 
     # 3. If file physically exists in FILES_PATH, allow serving it
-    try:
-        p = safe_path(file_uuid)
-        if p.is_file():
-            return {'uuid': file_uuid, 'file_path': file_uuid}
-    except Exception:
-        pass
+    if disk_match:
+        if len(_FILE_META_CACHE) > 1000:
+            _FILE_META_CACHE.clear()
+        _FILE_META_CACHE[file_uuid] = disk_match
+        return disk_match
 
     raise HTTPException(404, 'File not found')
 
@@ -220,7 +239,8 @@ def get_file(file_uuid: str, request: Request, download: bool = False):
     disposition = 'inline' if preview else 'attachment'
     headers = {
         'X-Content-Type-Options': 'nosniff',
-        'Content-Disposition': f"{disposition}; filename=\"{path.name}\"; filename*=UTF-8''{encoded_name}"
+        'Content-Disposition': f"{disposition}; filename=\"{path.name}\"; filename*=UTF-8''{encoded_name}",
+        'Cache-Control': 'public, max-age=604800, stale-while-revalidate=86400',
     }
     return FileResponse(
         path,

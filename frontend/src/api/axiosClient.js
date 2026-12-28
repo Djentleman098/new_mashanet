@@ -104,9 +104,16 @@ const createApiClient = () => {
 
 const apiClient = createApiClient();
 
-// Share concurrent reads only. A later visit always gets fresh content.
+// In-memory client cache with TTL (90s) for instant tab switching. Cleared on mutations or F5.
+const screenCache = new Map();
 const pendingScreens = new Map();
-export const invalidateScreenCache = () => pendingScreens.clear();
+const SCREEN_CACHE_TTL_MS = 90 * 1000;
+
+export const invalidateScreenCache = () => {
+  screenCache.clear();
+  pendingScreens.clear();
+};
+
 const compactViews = new Set([
   'home', 'bulletins', 'torah', 'hatmaa', 'tachkirim', 'segal', 'segal_commands',
   'asmachta', 'maarachot', 'contact', 'moreshet', 'tacharut', 'bikoret',
@@ -192,10 +199,25 @@ export const api = {
       // Remove 'screen_' prefix if present (backend expects just 'home', not 'screen_home')
       const cleanScreenId = screenId.startsWith('screen_') ? screenId.slice(7) : screenId;
       const cacheKey = `${cleanScreenId}:${JSON.stringify(params)}`;
-      if (!bypassCache && pendingScreens.has(cacheKey)) return pendingScreens.get(cacheKey);
+      const now = Date.now();
+
+      if (!bypassCache) {
+        const cached = screenCache.get(cacheKey);
+        if (cached && now - cached.timestamp < SCREEN_CACHE_TTL_MS) {
+          return cached.data;
+        }
+        if (pendingScreens.has(cacheKey)) {
+          return pendingScreens.get(cacheKey);
+        }
+      }
+
       const prefix = compactViews.has(cleanScreenId) ? '/loader/view/' : '/loader/';
       const request = apiClient.get(prefix + encodeURIComponent(cleanScreenId), { params })
-        .then(res => res.data);
+        .then(res => {
+          screenCache.set(cacheKey, { data: res.data, timestamp: Date.now() });
+          return res.data;
+        });
+
       pendingScreens.set(cacheKey, request);
       try {
         return await request;

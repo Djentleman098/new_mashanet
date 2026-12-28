@@ -61,7 +61,15 @@ export default function App() {
 
   // ניהול ניווט מרכזי וראוטר
   const [currentView, setCurrentView] = useState(initialRoute.view);
-  const [currentUser, setCurrentUser] = useState(null);
+  const [currentUser, setCurrentUser] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = sessionStorage.getItem('mashanet_user_info');
+        if (stored) return JSON.parse(stored);
+      } catch {}
+    }
+    return null;
+  });
   const [maarachotState, setMaarachotState] = useState({
     tab: initialRoute.tab,
     cat: initialRoute.cat,
@@ -76,10 +84,13 @@ export default function App() {
         const info = await api.auth.getMe();
         if (mounted && info) {
           setCurrentUser(info);
+          if (typeof window !== 'undefined') {
+            sessionStorage.setItem('mashanet_user_info', JSON.stringify(info));
+          }
         }
       } catch {
         if (mounted) {
-          setCurrentUser({ username: 'אורח', roles: [] });
+          setCurrentUser((prev) => prev || { username: 'אורח', roles: [] });
         }
       }
     })();

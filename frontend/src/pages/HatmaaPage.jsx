@@ -27,6 +27,7 @@ export const HatmaaPage = () => {
       loadingText="טוען מארזי הדרכה..."
       domainFallback="הטמעה והדרכה"
       showFolderGrid
+      showDocTypes={false}
     />
   );
 };

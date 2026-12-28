@@ -174,7 +174,7 @@ export const KoadPage = () => {
 
                   return (
                     <div className="flex justify-center mb-3.5">
-                      <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-2 border-[#c9a24a] shadow-lg ring-4 ring-[#0f1c3c]/10 bg-slate-100 flex items-center justify-center shrink-0">
+                      <div className="w-24 h-24 sm:w-[224px] sm:h-[224px] rounded-full overflow-hidden border-2 border-[#c9a24a] shadow-lg ring-4 ring-[#0f1c3c]/10 bg-slate-100 flex items-center justify-center shrink-0">
                         <img
                           src={api.file.getPreviewUrl(imagePath)}
                           alt={selectedLetter.author || selectedLetter.title}

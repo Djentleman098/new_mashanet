@@ -183,7 +183,7 @@ export const Navbar = ({
           title={`משתמש: ${(currentUser?.details?.full_name !== 'N/A' && currentUser?.details?.full_name) || currentUser?.username || 'אורח'}\nשם משתמש: ${currentUser?.username || 'אורח'}\nתפקיד: ${currentUser?.roles?.join(', ') || (currentUser?.is_admin ? 'מנהלן' : 'ללא תפקיד')}`}
         >
           <User className="w-3.5 h-3.5 text-[#c9a24a] shrink-0" />
-          <span className="font-mono text-[11.5px] text-white font-medium max-w-[85px] sm:max-w-[110px] truncate">
+          <span className="font-sans text-xs text-white font-semibold max-w-[90px] sm:max-w-[120px] truncate">
             <bdi dir="auto">{(currentUser?.details?.full_name !== 'N/A' && currentUser?.details?.full_name) || currentUser?.username || 'אורח'}</bdi>
           </span>
           {currentUser?.is_admin ? (
@@ -207,7 +207,7 @@ export const Navbar = ({
             left: `${userTooltip.left}px`,
             zIndex: 99999,
           }}
-          className="bg-[#0F1C3C] border border-[#c9a24a]/85 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-3.5 text-right space-y-1.5 min-w-[220px] max-w-[300px] pointer-events-none backdrop-blur-xl animate-in fade-in duration-150"
+          className="bg-[#0F1C3C] border border-[#c9a24a]/85 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-3.5 text-right space-y-1.5 min-w-[220px] max-w-[300px] pointer-events-none backdrop-blur-xl animate-in fade-in duration-150 font-sans"
           dir="rtl"
         >
           <div className="text-[11px] font-bold text-[#b8902f] border-b border-white/10 pb-1 flex items-center justify-between">
@@ -218,16 +218,16 @@ export const Navbar = ({
               </span>
             )}
           </div>
-          <div className="text-xs font-bold text-white font-serif leading-tight">
+          <div className="text-sm font-bold text-white font-sans leading-tight">
             {(currentUser?.details?.full_name !== 'N/A' && currentUser?.details?.full_name) || currentUser?.username || 'אורח'}
           </div>
-          <div className="text-[11px] text-slate-300 font-mono" dir="ltr">
+          <div className="text-xs text-slate-300 font-sans" dir="ltr">
             @{currentUser?.username || 'guest'}
           </div>
           {currentUser?.roles?.length > 0 && (
-            <div className="pt-1.5 border-t border-white/10 flex items-start gap-1.5 text-xs">
+            <div className="pt-1.5 border-t border-white/10 flex items-start gap-1.5 text-xs font-sans">
               <span className="text-[10.5px] text-[#e2c27a] font-semibold shrink-0">תפקיד מלא:</span>
-              <span className="text-[11.5px] text-slate-200 font-bold leading-snug">
+              <span className="text-xs text-slate-200 font-medium leading-snug">
                 {currentUser.roles.join(', ')}
               </span>
             </div>

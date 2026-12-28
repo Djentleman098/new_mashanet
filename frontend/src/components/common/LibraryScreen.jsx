@@ -19,6 +19,7 @@ export const LibraryScreen = ({
   loadingText = 'טוען נתונים מהשרת...',
   domainFallback = 'ספריית תוכן',
   showFolderGrid = true,
+  showDocTypes = true,
 }) => {
   const [items, setItems] = useState([]);
   const [lookups, setLookups] = useState({ domains: [], document_types: [], subjects: [] });
@@ -232,6 +233,7 @@ export const LibraryScreen = ({
             <LookupFilterBar
               lookups={lookups}
               showDomainSelect={false}
+              showDocTypes={showDocTypes}
               showSearch={true}
               searchTerm={searchTerm}
               onSearchChange={setSearchTerm}

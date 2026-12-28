@@ -18,6 +18,7 @@ import {
   Image as ImageIcon,
   Video,
   Music,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { api } from '../../api/axiosClient';
 
@@ -134,6 +135,79 @@ function serializeFormData(columns, formData) {
   return payload;
 }
 
+function escapeXml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function exportToExcel(entityTitle, columns, rows) {
+  const visibleCols = columns.filter((c) => !c.hideInTable);
+
+  let tableHtml = '<tr>';
+  visibleCols.forEach((col) => {
+    tableHtml += `<th style="background-color: #0F1C3C; color: #E2C27A; font-weight: bold; border: 1px solid #CAD5E8; padding: 10px 14px; text-align: right;" dir="rtl">${escapeXml(col.label)}</th>`;
+  });
+  tableHtml += '</tr>';
+
+  rows.forEach((row, idx) => {
+    const bg = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
+    tableHtml += `<tr style="background-color: ${bg};">`;
+
+    visibleCols.forEach((col) => {
+      const rawVal = row[col.key];
+      let displayVal = '';
+
+      if (rawVal === null || rawVal === undefined) {
+        displayVal = '';
+      } else if (col.type === 'boolean') {
+        displayVal = rawVal ? 'פעיל' : 'מושבת';
+      } else if (col.type === 'date') {
+        displayVal = formatDisplayDate(rawVal);
+      } else if (col.type === 'datetime') {
+        displayVal = formatDisplayDateTime(rawVal);
+      } else if (col.options) {
+        if (Array.isArray(rawVal)) {
+          displayVal = rawVal
+            .map((v) => col.options.find((o) => o.value === v)?.label || v)
+            .join(', ');
+        } else {
+          displayVal = col.options.find((o) => o.value === rawVal)?.label || String(rawVal);
+        }
+      } else if (typeof rawVal === 'object') {
+        displayVal = rawVal.title || rawVal.unit || rawVal.name || rawVal.label || '';
+      } else {
+        displayVal = String(rawVal);
+      }
+
+      tableHtml += `<td style="border: 1px solid #CAD5E8; padding: 8px 12px; text-align: right;" dir="rtl">${escapeXml(displayVal)}</td>`;
+    });
+
+    tableHtml += '</tr>';
+  });
+
+  const sheetName = escapeXml((entityTitle || 'טבלה').slice(0, 31));
+  const excelTemplate = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8" /><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>${sheetName}</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>td, th { font-family: Arial, Tahoma, sans-serif; }</style></head><body dir="rtl"><table border="1">${tableHtml}</table></body></html>`;
+
+  const blob = new Blob([excelTemplate], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  const dateStamp = new Date().toLocaleDateString('he-IL').replace(/\./g, '-');
+  const safeName = (entityTitle || 'טבלה')
+    .replace(/[^֐-׿a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '') || 'mashanet_table';
+  link.download = `${safeName}_${dateStamp}.xls`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1200);
+}
+
 export const GenericTableManager = ({
   entity,
   title,
@@ -213,6 +287,31 @@ export const GenericTableManager = ({
   // ייבוא קובץ אקסל עבור ציוני ליגת המשא"ן
   const [isImportingExcel, setIsImportingExcel] = useState(false);
   const [excelImportResult, setExcelImportResult] = useState(null);
+
+  // ייצוא נתוני הטבלה לקובץ אקסל
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
+
+  const handleExportExcel = async () => {
+    setIsExportingExcel(true);
+    try {
+      let allData = [];
+      if (entity === 'navigation_tabs') {
+        allData = data.items || [];
+      } else {
+        allData = await api.crud.list(entity);
+      }
+      if (!allData || allData.length === 0) {
+        alert('אין נתונים לייצוא בטבלה זו');
+        return;
+      }
+      exportToExcel(title, columns, allData);
+    } catch (err) {
+      console.error('Export failed:', err);
+      alert('ייצוא הטבלה נכשל, נסו שנית.');
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
 
   function mutationMessage(error, fallback) {
     if (entity === 'navigation_tabs') {
@@ -863,6 +962,23 @@ export const GenericTableManager = ({
                 onChange={handleExcelImport}
               />
             </label>
+          )}
+
+          {!loading && !data.failure && data.total > 0 && (
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={isExportingExcel}
+              className="text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 hover:border-emerald-500 px-3.5 py-1.5 rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
+              title="ייצוא כל רשומות הטבלה לקובץ אקסל"
+            >
+              {isExportingExcel ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
+              ) : (
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+              )}
+              <span>{isExportingExcel ? 'מייצא לאקסל...' : 'ייצוא לאקסל'}</span>
+            </button>
           )}
 
           {canAdd && !loading && !data.failure && (

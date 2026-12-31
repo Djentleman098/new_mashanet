@@ -210,30 +210,11 @@ export const KoadPage = () => {
                 {isPdfMode ? (
                   <div className="w-full h-[82vh] min-h-[750px] my-3 rounded-xl overflow-hidden border border-slate-300 bg-slate-900 shadow-inner flex flex-col">
                     {selectedLetter.file_path ? (
-                      <object
-                        data={api.file.getPreviewUrl(selectedLetter.file_path)}
-                        type="application/pdf"
-                        className="w-full h-full min-h-[750px] rounded-lg"
-                      >
-                        <iframe
-                          src={api.file.getPreviewUrl(selectedLetter.file_path)}
-                          className="w-full h-full min-h-[750px] border-0"
-                          title={selectedLetter.title}
-                        >
-                          <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 gap-3 bg-slate-50 text-[#0f1c3c]">
-                            <FileText className="w-12 h-12 text-[#c9a24a]" />
-                            <p className="text-sm font-semibold">תצוגה מקדימה של קובץ ה-PDF זמינה לפתיחה ישירה.</p>
-                            <a
-                              href={api.file.getDownloadUrl(selectedLetter.file_path)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="px-4 py-2 bg-[#0f1c3c] text-[#e2c27a] rounded-lg text-xs font-semibold hover:bg-[#1b2557] transition-colors"
-                            >
-                              פתיחת קובץ ה-PDF בחלון חדש
-                            </a>
-                          </div>
-                        </iframe>
-                      </object>
+                      <iframe
+                        src={api.file.getPreviewUrl(selectedLetter.file_path)}
+                        className="w-full h-full min-h-[750px] border-0 rounded-lg bg-white"
+                        title={selectedLetter.title}
+                      />
                     ) : (
                       <div className="p-12 text-center text-slate-300 text-xs flex flex-col items-center justify-center h-full">
                         <FileText className="w-10 h-10 text-slate-500 mb-2" />
@@ -265,7 +246,20 @@ export const KoadPage = () => {
                     type="button"
                     onClick={() => {
                       if (selectedLetter) {
-                        triggerDocumentDownload(selectedLetter, 'דבר המפקד');
+                        const isPdf =
+                          selectedLetter.display_mode === 'pdf' ||
+                          (selectedLetter.file_path &&
+                            selectedLetter.file_path.toLowerCase().endsWith('.pdf'));
+
+                        triggerDocumentDownload(
+                          {
+                            ...selectedLetter,
+                            title: selectedLetter.title || 'איגרת המפקד',
+                            // אם מדובר באיגרת טקסט ללא קובץ PDF, נוריד את מסמך תוכן האיגרת ולא תמונת פרופיל
+                            file_path: isPdf ? selectedLetter.file_path : '',
+                          },
+                          'דבר המפקד'
+                        );
                       }
                     }}
                     className="hlt-btn px-5 py-2.5 bg-[#0f1c3c] hover:bg-[#172a59] text-[#e2c27a] border border-[#c9a24a] font-semibold rounded-xl text-xs flex items-center gap-2 cursor-pointer transition-colors duration-150 shadow-sm"

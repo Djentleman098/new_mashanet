@@ -24,14 +24,12 @@ function GalleryCard({ img, subTitle, onSelect }) {
             <Loader2 className="w-4 h-4 text-[#c9a24a]/50 animate-spin" />
           </div>
         )}
-        <img
+        <DeferredImage
           src={src}
           alt={img.title || 'תמונת גלריה'}
           className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-300 ease-out ${
             loaded ? 'opacity-100' : 'opacity-0'
           }`}
-          loading="lazy"
-          decoding="async"
           onLoad={() => setLoaded(true)}
         />
       </div>

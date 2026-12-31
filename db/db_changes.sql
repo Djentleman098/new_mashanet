@@ -271,6 +271,12 @@ WHERE NOT EXISTS (
 -- ==============================================================================
 ALTER TABLE "commander_message" ADD COLUMN IF NOT EXISTS image_path VARCHAR;
 
+-- ==============================================================================
+-- 12. הוספת עמודות מזהה סשן ומשך שהייה (שניות) לטבלת ניטור שימושיות (usage_logs)
+-- ==============================================================================
+ALTER TABLE "usage_logs" ADD COLUMN IF NOT EXISTS session_id VARCHAR;
+ALTER TABLE "usage_logs" ADD COLUMN IF NOT EXISTS duration_seconds INTEGER;
+
 
 
 

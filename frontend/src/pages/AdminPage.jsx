@@ -23,6 +23,7 @@ import {
   Menu,
 } from 'lucide-react';
 import { VIEW_OPTIONS } from '../utils/navigation';
+import { UsageAnalyticsDashboard } from '../components/admin/UsageAnalyticsDashboard';
 import { GenericTableManager } from '../components/common/GenericTableManager';
 
 const SECTION_OPTIONS = [
@@ -571,14 +572,26 @@ export const AdminPage = ({ currentUser }) => {
         entity: 'usage_logs',
         label: 'ניטור שימושיות',
         title: 'יומן ניטור שימושיות ופעילות (מנהלן)',
-        subtitle: 'לוג כניסות לאתר וכניסות לכל אחד מעמודי האתר עם חותמת זמן מלאה (תאריך ושעה) ושם משתמש',
+        subtitle: 'לוג כניסות, מעברי עמודים ויציאות מהאתר עם משך שהייה כולל וחותמות זמן מלאות',
         icon: <Activity className="w-4 h-4 text-[#c9a24a]" />,
         columns: [
           { key: 'username', label: 'שם משתמש', required: true },
-          { key: 'action_type', label: 'סוג פעולה (session_start / page_view)', required: true },
+          {
+            key: 'action_type',
+            label: 'סוג פעולה',
+            type: 'select',
+            options: [
+              { value: 'session_start', label: 'כניסה לאתר' },
+              { value: 'session_end', label: 'יציאה מהאתר' },
+              { value: 'page_view', label: 'מעבר עמוד' },
+            ],
+            required: true,
+          },
           { key: 'page_name', label: 'עמוד / מסך' },
+          { key: 'duration_seconds', label: 'משך שהייה (שניות)' },
           { key: 'created_at', label: 'תאריך ושעה', type: 'datetime' },
-          { key: 'details', label: 'פירוט' },
+          { key: 'details', label: 'פירוט ומשך זמן' },
+          { key: 'session_id', label: 'מזהה סשן', hideInTable: true },
         ],
       },
       {
@@ -824,6 +837,11 @@ export const AdminPage = ({ currentUser }) => {
               );
             })}
           </div>
+
+          {/* בטבלת ניטור שימושיות: הצגת דשבורד סטטיסטיקה וגרפים מעל הטבלה */}
+          {activeConfig && activeConfig.entity === 'usage_logs' && (
+            <UsageAnalyticsDashboard />
+          )}
 
           {/* קומפוננטת הטבלה הגנרית עבור הטבלה שנבחרה */}
           {activeConfig && (

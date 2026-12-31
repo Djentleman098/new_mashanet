@@ -483,7 +483,16 @@ def db_create(table_name: str, payload: dict, username: str = None):
         except Exception:
             pass
 
+        invalidate_caches()
         return str_uuid
+
+
+def invalidate_caches():
+    try:
+        from src.services.page_reads import clear_view_cache
+        clear_view_cache()
+    except Exception:
+        pass
 
 
 import duckdb
@@ -612,6 +621,7 @@ def db_update(table_name: str, record_uuid: str, payload: dict, username: str = 
 
         if doc_delta:
             _apply_document_selections(conn, valid_record_uuid, doc_delta)
+        invalidate_caches()
         return True
 
 
@@ -629,6 +639,7 @@ def db_delete(table_name: str, record_uuid: str):
             f'update "{real_table}" set deleted_at=current_timestamp, updated_at=current_timestamp where uuid=?',
             [valid_record_uuid]
         )
+        invalidate_caches()
         return True
 
 

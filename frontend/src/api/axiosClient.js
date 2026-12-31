@@ -521,17 +521,19 @@ export const api = {
   // ================= 6. USAGE & ACTIVITY LOGS =================
   activity: {
     /**
-     * Log user activity (session_start or page_view)
-     * @param {string} actionType - 'session_start' | 'page_view'
+     * Log user activity (session_start | page_view | session_end)
+     * @param {string} actionType - 'session_start' | 'page_view' | 'session_end'
      * @param {string} pageName - Page / view identifier
      * @param {string} details - Optional metadata
+     * @param {Object} extra - Extra attributes like session_id, duration_seconds
      */
-    async log(actionType, pageName = '', details = '') {
+    async log(actionType, pageName = '', details = '', extra = {}) {
       try {
         const res = await apiClient.post('/auth/activity', {
           action_type: actionType,
           page_name: pageName,
           details,
+          ...extra,
         });
         return res.data;
       } catch {

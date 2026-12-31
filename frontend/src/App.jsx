@@ -99,20 +99,148 @@ export default function App() {
     };
   }, []);
 
-  // ניטור שימושיות 1: כניסה לאתר (התחלת סשן) - פעם אחת בכל סשן דפדפן
+  // ניטור שימושיות 1: ניהול מחזור חיי סשן מלא (זיהוי חוסר פעילות של 1 דקה, דופק מקומי, ו-sendBeacon ביציאה)
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const sessionKey = 'mashanet_session_logged';
-      if (!sessionStorage.getItem(sessionKey)) {
-        sessionStorage.setItem(sessionKey, '1');
-        api.activity.log('session_start', initialRoute.view, 'התחלת סשן משתמש באתר');
+    if (typeof window === 'undefined') return;
+
+    const IDLE_THRESHOLD_MS = 60 * 1000; // 60 שניות ללא נגיעה בחלון = השהיית מונה הפעילות
+
+    // א. בדיקת סשן קודם שלא נסגר (שחזור כיבוי פתאומי / הפסקת חשמל בדיעבד)
+    try {
+      const pendingRaw = localStorage.getItem('mashanet_active_session');
+      if (pendingRaw) {
+        const pending = JSON.parse(pendingRaw);
+        const activeSec = Number(pending.activeSeconds || 0);
+        if (activeSec >= 3 && pending.sessionId) {
+          const mins = Math.floor(activeSec / 60);
+          const secs = activeSec % 60;
+          api.activity.log(
+            'session_end',
+            pending.lastView || 'home',
+            `סיום סשן (שוחזר בדיעבד): ${mins} דק' ו-${secs} שנ'`,
+            { session_id: pending.sessionId, duration_seconds: activeSec }
+          );
+        }
+        localStorage.removeItem('mashanet_active_session');
       }
+    } catch {}
+
+    // ב. אתחול סשן נוכחי
+    let sessionId = sessionStorage.getItem('mashanet_session_id');
+    const now = Date.now();
+    let sessionStartTime = now;
+    let activeSeconds = Number(sessionStorage.getItem('mashanet_active_seconds') || 0);
+
+    if (!sessionId) {
+      sessionId =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `sess_${now}_${Math.random().toString(36).slice(2, 9)}`;
+      sessionStorage.setItem('mashanet_session_id', sessionId);
+      sessionStorage.setItem('mashanet_session_start', String(sessionStartTime));
+      sessionStorage.setItem('mashanet_active_seconds', '0');
+      activeSeconds = 0;
+      api.activity.log('session_start', initialRoute.view, 'התחלת סשן משתמש באתר', {
+        session_id: sessionId,
+      });
+    } else {
+      sessionStartTime = Number(sessionStorage.getItem('mashanet_session_start') || now);
     }
+
+    // ג. מנגנון מעקב פעילות חכם (ספירת זמן רק בעת שימוש אמיתי במערכת)
+    let lastInteractionTime = Date.now();
+    const onUserInteraction = () => {
+      lastInteractionTime = Date.now();
+    };
+
+    window.addEventListener('mousemove', onUserInteraction, { passive: true });
+    window.addEventListener('keydown', onUserInteraction, { passive: true });
+    window.addEventListener('scroll', onUserInteraction, { passive: true });
+    window.addEventListener('click', onUserInteraction, { passive: true });
+
+    let lastTickTime = Date.now();
+    const activeTrackingTimer = setInterval(() => {
+      const currentNow = Date.now();
+      const isVisible = !document.hidden;
+      const isInteracting = currentNow - lastInteractionTime < IDLE_THRESHOLD_MS;
+
+      // צבירת שניות רק כשהטאב גלוי והמשתמש היה פעיל בדקה האחרונה
+      if (isVisible && isInteracting) {
+        const delta = Math.round((currentNow - lastTickTime) / 1000);
+        if (delta > 0 && delta < 15) {
+          activeSeconds += delta;
+          sessionStorage.setItem('mashanet_active_seconds', String(activeSeconds));
+        }
+      }
+      lastTickTime = currentNow;
+
+      // עדכון שעון דופק מקומי ב-localStorage עבור מקרה של כיבוי פתאומי
+      try {
+        localStorage.setItem(
+          'mashanet_active_session',
+          JSON.stringify({
+            sessionId,
+            activeSeconds,
+            lastView: window.location.search || 'home',
+          })
+        );
+      } catch {}
+    }, 2000);
+
+    // ד. סיום סשן מסודר בעת סגירת טאב / דפדפן באמצעות sendBeacon
+    let sessionBeaconSent = false;
+    const handleSessionEnd = () => {
+      if (sessionBeaconSent) return;
+      sessionBeaconSent = true;
+
+      // מניעת נתוני סרק אם המשתמש היה פעיל פחות מ-2 שניות
+      const finalDuration = Math.max(activeSeconds, 2);
+
+      // ניקוי מזהי הסשן שהסתיים כדי שברענון או טעינה מחדש ייווצר סשן חדש ונקי
+      try {
+        localStorage.removeItem('mashanet_active_session');
+        sessionStorage.removeItem('mashanet_session_id');
+        sessionStorage.removeItem('mashanet_session_start');
+        sessionStorage.removeItem('mashanet_active_seconds');
+      } catch {}
+
+      const mins = Math.floor(finalDuration / 60);
+      const secs = finalDuration % 60;
+      const payloadStr = JSON.stringify({
+        action_type: 'session_end',
+        page_name: 'exit',
+        details: `משך שהייה: ${mins} דק' ו-${secs} שנ'`,
+        session_id: sessionId,
+        duration_seconds: finalDuration,
+      });
+
+      if (navigator.sendBeacon) {
+        const blob = new Blob([payloadStr], { type: 'application/json' });
+        navigator.sendBeacon('/api/auth/activity', blob);
+      }
+    };
+
+    window.addEventListener('pagehide', handleSessionEnd);
+
+    return () => {
+      clearInterval(activeTrackingTimer);
+      window.removeEventListener('mousemove', onUserInteraction);
+      window.removeEventListener('keydown', onUserInteraction);
+      window.removeEventListener('scroll', onUserInteraction);
+      window.removeEventListener('click', onUserInteraction);
+      window.removeEventListener('pagehide', handleSessionEnd);
+    };
   }, [initialRoute.view]);
 
   // ניטור שימושיות 2: מעבר וכניסה לכל אחד מעמודי האתר
   useEffect(() => {
-    api.activity.log('page_view', currentView, `כניסה לעמוד ${currentView}`);
+    const sessionId = typeof window !== 'undefined' ? sessionStorage.getItem('mashanet_session_id') : null;
+    api.activity.log(
+      'page_view',
+      currentView,
+      `כניסה לעמוד ${currentView}`,
+      sessionId ? { session_id: sessionId } : {}
+    );
   }, [currentView]);
 
   const activeContextKey = useMemo(() => {

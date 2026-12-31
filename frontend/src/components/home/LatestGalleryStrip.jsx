@@ -71,7 +71,7 @@ function StripCard({ img, idx, onSelect }) {
         className={`absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-all duration-300 ease-out ${
           isLoaded ? 'opacity-100' : 'opacity-0'
         }`}
-        loading={idx < 5 ? 'eager' : 'lazy'}
+        loading="lazy"
         decoding="async"
         onLoad={() => setIsLoaded(true)}
         onError={(e) => {

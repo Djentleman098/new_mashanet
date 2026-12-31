@@ -133,33 +133,71 @@ def get_roles(request: Request):
     return [{'uuid': r[0], 'role': r[1]} for r in roles]
 
 
+_USAGE_LOGS_COLUMNS_CHECKED = False
+
+
 @router.post('/activity')
 async def log_activity(request: Request):
     """
     Log user activity for usage monitoring.
-    action_type: 'session_start' (כניסה לאתר) | 'page_view' (כניסה לעמוד)
+    action_type: 'session_start' (כניסה לאתר) | 'page_view' (כניסה לעמוד) | 'session_end' (יציאה מהאתר)
     """
+    global _USAGE_LOGS_COLUMNS_CHECKED
     try:
-        body = await request.json()
+        raw_body = await request.body()
+        if raw_body:
+            import json
+            body = json.loads(raw_body.decode('utf-8'))
+        else:
+            body = {}
     except Exception:
         body = {}
 
     action_type = body.get('action_type') or 'page_view'
     page_name = body.get('page_name') or ''
     details = body.get('details') or ''
-    username = current_username(request)
-    if 'usage_logs' not in get_table_names():
-        return {'status': 'unavailable'}
+    session_id = body.get('session_id') or None
+    duration_seconds = body.get('duration_seconds')
+    try:
+        duration_seconds = int(duration_seconds) if duration_seconds is not None else None
+    except (ValueError, TypeError):
+        duration_seconds = None
 
-    with get_db_connection() as conn:
-        conn.execute(
-            """
-            insert into "usage_logs" (uuid, username, action_type, page_name, details, created_at, updated_at)
-            values (gen_random_uuid(), ?, ?, ?, ?, current_timestamp, current_timestamp)
-            """,
-            [username, action_type, page_name, details]
-        )
-    return {'status': 'success', 'username': username, 'action_type': action_type, 'page_name': page_name}
+    username = current_username(request)
+
+    try:
+        with get_db_connection() as conn:
+            if not _USAGE_LOGS_COLUMNS_CHECKED:
+                try:
+                    conn.execute('ALTER TABLE "usage_logs" ADD COLUMN IF NOT EXISTS session_id VARCHAR')
+                    conn.execute('ALTER TABLE "usage_logs" ADD COLUMN IF NOT EXISTS duration_seconds INTEGER')
+                    _USAGE_LOGS_COLUMNS_CHECKED = True
+                except Exception:
+                    pass
+
+            was_updated = False
+            if action_type == 'session_end' and session_id:
+                res = conn.execute(
+                    """
+                    update "usage_logs"
+                    set duration_seconds = ?, details = ?, updated_at = current_timestamp
+                    where session_id = ? and action_type = 'session_start'
+                    """,
+                    [duration_seconds, details, session_id]
+                )
+                was_updated = bool(res.rowcount > 0)
+
+            if not was_updated:
+                conn.execute(
+                    """
+                    insert into "usage_logs" (uuid, username, action_type, page_name, details, session_id, duration_seconds, created_at, updated_at)
+                    values (gen_random_uuid(), ?, ?, ?, ?, ?, ?, current_timestamp, current_timestamp)
+                    """,
+                    [username, action_type, page_name, details, session_id, duration_seconds]
+                )
+        return {'status': 'success', 'username': username, 'action_type': action_type, 'page_name': page_name}
+    except Exception:
+        return {'status': 'unavailable'}
 
 
 @router.get('/activity')

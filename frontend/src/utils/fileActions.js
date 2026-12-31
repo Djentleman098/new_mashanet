@@ -20,22 +20,32 @@ function getFileExtension(filePath) {
  */
 export function getDocumentDisplayName(item) {
   if (!item) return '';
+  const fileExt = getFileExtension(item.file_path);
+
+  // If item title exists, use it as the primary clean display name
+  if (item.title && typeof item.title === 'string' && item.title.trim()) {
+    const cleanTitle = item.title.replace(/\.[^/.]+$/, '').trim();
+    return fileExt ? `${cleanTitle}${fileExt}` : cleanTitle;
+  }
+
   if (item.original_filename && !isUuidString(item.original_filename)) {
+    const origExt = getFileExtension(item.original_filename);
+    // If the original filename has a different extension than file_path (e.g. avatar image vs PDF),
+    // always enforce the real physical file extension!
+    if (fileExt && origExt.toLowerCase() !== fileExt.toLowerCase()) {
+      return `${item.original_filename.replace(/\.[^/.]+$/, '')}${fileExt}`;
+    }
     return item.original_filename;
   }
+
   if (item.technical_title) {
     const stripped = item.technical_title.replace(/^sec:[^|]*\|/, '').trim();
     if (stripped && !isUuidString(stripped)) {
-      return stripped;
+      return fileExt ? `${stripped.replace(/\.[^/.]+$/, '')}${fileExt}` : stripped;
     }
   }
-  const ext = getFileExtension(item.file_path);
-  if (item.title) {
-    return ext && !item.title.toLowerCase().endsWith(ext.toLowerCase())
-      ? `${item.title}${ext}`
-      : item.title;
-  }
-  return ext ? `מסמך_משאנט${ext}` : 'מסמך_משאנט';
+
+  return fileExt ? `מסמך_משאנט${fileExt}` : 'מסמך_משאנט';
 }
 
 /**
@@ -45,7 +55,15 @@ export function getDocumentDisplayName(item) {
 export function triggerDocumentDownload(item, fallbackCategory = 'משא״נט') {
   if (!item) return;
 
-  const filePath = item.file_path || '';
+  const rawPath = item.file_path || '';
+  const fileExt = getFileExtension(rawPath).toLowerCase();
+  const isImageOnly = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg'].includes(fileExt);
+
+  // If this item is a text-based letter or document without a real document attachment,
+  // do not download the avatar picture; generate the official formatted document instead.
+  const isTextLetterWithImageOnly = item.display_mode === 'text' && isImageOnly;
+  const filePath = isTextLetterWithImageOnly ? '' : rawPath;
+
   const resolvedUrl = filePath ? api.file.getDownloadUrl(filePath) : '';
   const dlName = getDocumentDisplayName(item);
   const safeBaseName =

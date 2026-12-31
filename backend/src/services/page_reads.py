@@ -13,6 +13,15 @@ from src.services.crud import (
 
 router = APIRouter()
 
+import time
+
+_SERVER_VIEW_CACHE = {}
+_SERVER_CACHE_TTL = 60  # 60 seconds in-memory cache for concurrent multi-user speed
+
+
+def clear_view_cache():
+    _SERVER_VIEW_CACHE.clear()
+
 # Only this view's records are returned. Reference lists have separate projections.
 VIEWS = {
     'home': {'links': 'links'},
@@ -116,6 +125,12 @@ def view_data(view: str, request: Request):
     tables, keys = VIEWS[view], VIEW_KEYS.get(view, ())
     extra = ['documents'] if view == 'bikoret' else []
     user = _authorize(request, ['screen', *tables.values(), *keys, *extra])
+
+    now = time.time()
+    cached = _SERVER_VIEW_CACHE.get(view)
+    if cached and now - cached[0] < _SERVER_CACHE_TTL:
+        return dict(screen=view, user=user, data=cached[1]['data'], lookups=cached[1]['lookups'])
+
     with get_db_connection() as conn:
         data = {}
         for alias, table in tables.items():
@@ -144,6 +159,8 @@ def view_data(view: str, request: Request):
         units = lookups.pop('units')
         commands = {u['pkd']: u['uuid'] for u in units if u.get('pkd')}
         lookups['commands'] = [dict(uuid=v, title=k) for k, v in commands.items()]
+
+    _SERVER_VIEW_CACHE[view] = (now, dict(data=data, lookups=lookups))
     return dict(screen=view, user=user, data=data, lookups=lookups)
 
 

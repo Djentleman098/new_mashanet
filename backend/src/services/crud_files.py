@@ -41,6 +41,13 @@ def record(file_uuid):
         p = safe_path(file_uuid)
         if p.is_file():
             disk_match = {'uuid': file_uuid, 'file_path': file_uuid}
+            # Fast-path: Media files (images, audio, video) do not need DB metadata lookup
+            media_exts = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.mp4', '.webm', '.ogg', '.ogv', '.mov', '.mp3', '.wav', '.m4a', '.aac')
+            if p.suffix.lower() in media_exts:
+                if len(_FILE_META_CACHE) > 2000:
+                    _FILE_META_CACHE.clear()
+                _FILE_META_CACHE[file_uuid] = disk_match
+                return disk_match
     except Exception:
         pass
 
@@ -237,10 +244,20 @@ def get_file(file_uuid: str, request: Request, download: bool = False):
         raw_name += path.suffix
     encoded_name = urllib.parse.quote(raw_name)
     disposition = 'inline' if preview else 'attachment'
+
+    stat = path.stat()
+    etag = f'"{int(stat.st_mtime)}-{stat.st_size}"'
+    if_none_match = request.headers.get('if-none-match')
+    if if_none_match and if_none_match.strip() == etag:
+        from fastapi.responses import Response
+        return Response(status_code=304, headers={'ETag': etag, 'Cache-Control': 'public, max-age=604800'})
+
     headers = {
         'X-Content-Type-Options': 'nosniff',
         'Content-Disposition': f"{disposition}; filename=\"{path.name}\"; filename*=UTF-8''{encoded_name}",
         'Cache-Control': 'public, max-age=604800, stale-while-revalidate=86400',
+        'ETag': etag,
+        'Accept-Ranges': 'bytes',
     }
     return FileResponse(
         path,

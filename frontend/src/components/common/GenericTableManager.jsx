@@ -208,6 +208,63 @@ function exportToExcel(entityTitle, columns, rows) {
   setTimeout(() => URL.revokeObjectURL(url), 1200);
 }
 
+async function compressImageIfNeeded(file) {
+  if (!file || !file.type?.startsWith('image/') || file.type === 'image/svg+xml' || file.type === 'image/gif') {
+    return file;
+  }
+  // Only compress images larger than 800KB
+  if (file.size < 800 * 1024) return file;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const maxDim = 1920;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (blob && blob.size < file.size) {
+            const cleanName = file.name.replace(/\.[^/.]+$/, '.jpg');
+            const compressedFile = new File([blob], cleanName, {
+              type: 'image/jpeg',
+              lastModified: Date.now(),
+            });
+            resolve(compressedFile);
+          } else {
+            resolve(file);
+          }
+        },
+        'image/jpeg',
+        0.85
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
 export const GenericTableManager = ({
   entity,
   title,
@@ -406,7 +463,8 @@ export const GenericTableManager = ({
 
     try {
       for (let i = 0; i < batchFiles.length; i++) {
-        const file = batchFiles[i];
+        const rawFile = batchFiles[i];
+        const file = await compressImageIfNeeded(rawFile);
         const uploaded = await api.file.upload(file, { entity });
         const cleanTitle = file.name.replace(/\.[^/.]+$/, '');
         await api.crud.create(entity, {
@@ -435,11 +493,12 @@ export const GenericTableManager = ({
     }
   };
 
-  const handleFileUpload = async (col, file, formState, setFormState, entityUuid) => {
-    if (!file) return;
+  const handleFileUpload = async (col, rawFile, formState, setFormState, entityUuid) => {
+    if (!rawFile) return;
     setUploadingKeys((prev) => ({ ...prev, [col.key]: true }));
     setErrorMsg(null);
     try {
+      const file = await compressImageIfNeeded(rawFile);
       const uploaded = await api.file.upload(file, {
         entity,
         entity_uuid: col.key === 'file_path' ? (entityUuid || undefined) : undefined,
@@ -452,9 +511,13 @@ export const GenericTableManager = ({
       const nextState = {
         ...formState,
         [col.key]: uploaded.file_path,
-        original_filename: file.name,
-        technical_title: file.name,
       };
+
+      // שיוך שם קובץ מקורי רק לקובץ המסמך הראשי (file_path) ולא לתמונות פרופיל/עיגול (image_path)
+      if (col.key === 'file_path') {
+        nextState.original_filename = file.name;
+        nextState.technical_title = file.name;
+      }
 
       // In gallery_images, default title to file name without extension
       if (entity === 'gallery_images' && !formState.title) {

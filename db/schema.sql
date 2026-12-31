@@ -383,7 +383,9 @@ create table if not exists "usage_logs" (
     username varchar not null,
     action_type varchar not null,
     page_name varchar,
-    details varchar
+    details varchar,
+    session_id varchar,
+    duration_seconds integer
 );
 
 create table if not exists "navigation_tabs" (
